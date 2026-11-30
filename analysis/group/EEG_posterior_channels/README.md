@@ -51,3 +51,9 @@ Defaults: ROI8; participant-specific OFF alpha peak +/-1 Hz; 0.3-0.8 s attention
 The primary outcome is **baseline-relative alpha change** in percentage points, not absolute power. This is a participant-level exploratory comparison; it does not control for stimulation-block order or carryover. Frequency, ROI and time-window selection must be disclosed if informed by the observed data. No missing/bad channels are interpolated. Each participant contributes equally.
 
 Outputs: `<PROJECT_ROOT>/derivatives/reports/group/EEG_posterior_channels_figure4_alpha/`, containing only `Figure4_alpha_suppression_report.pdf` and standalone 300-dpi PNG and PDF panels in `figures/`. The combined PDF includes methods, three panels, individual participant values, statistical results, and manuscript-ready Methods/Results drafts. No separate CSV, JSON or manuscript text file is written.
+
+### Figure 4 G03: Wilcoxon presentation
+
+G03 saves three separate manuscript figure panels (PNG and PDF) and a single comprehensive PDF report. Panel A shows the group mean +/- SEM of alpha power across participants, from -0.3 to 1.3 s. Panel B shows each participant's paired OFF and ON alpha values, connected by a line. Panel C shows individual signed ON-minus-OFF differences (negative = reduced baseline-relative alpha during stimulation), with the sample median and two-sided Wilcoxon signed-rank W and p-value. The median line is descriptive; it is not a Wilcoxon confidence interval.
+
+The report includes detailed processing and statistical methods, participant audit, Wilcoxon results, a secondary sign-flip test of the mean and bootstrap CI for the mean, and automatically populated manuscript Methods/Results drafts. The default settings are OFF-derived individual alpha peak +/-2 Hz, ROI8 and 0.1-0.7 s after cue onset, with condition-specific baseline -0.3 to -0.1 s. Analyses selected after inspecting the data must be reported as exploratory.
