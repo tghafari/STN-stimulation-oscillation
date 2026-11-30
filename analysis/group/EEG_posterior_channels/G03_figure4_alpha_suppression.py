@@ -278,75 +278,80 @@ def bootstrap_median_ci(values, iterations, seed):
 
 
 def panel_b(frame, bootstraps, seed):
-    """Show condition distributions as violins with participant medians.
+    """Publication-style paired raincloud plot of participant alpha values.
 
-    Each violin is a distribution of participant-level alpha values.
-    Grey circles indicate descriptive condition medians, and grey
-    error bars indicate 95% participant-bootstrap CIs for each median.
-    Wilcoxon is computed on paired ON-minus-OFF differences instead.
+    Half-violins show smoothed marginal distributions. Dots show the
+    observed participant values, not simulated samples. Large dark-grey
+    circles and capped bars show descriptive condition medians and their
+    95% participant-bootstrap percentile confidence intervals.
+
+    This panel is descriptive. The Wilcoxon test in panel C operates
+    on within-participant ON-minus-OFF differences, not the medians
+    of the separate marginal distributions.
     """
-    fig, ax = plt.subplots(figsize=(8.5, 6), constrained_layout=True)
-    off = frame.off_percent.to_numpy(dtype=float)
-    on = frame.on_percent.to_numpy(dtype=float)
+    from scipy.stats import gaussian_kde
 
-    violins = ax.violinplot(
-        [off, on],
-        positions=[0, 1],
-        widths=0.65,
-        showmeans=False,
-        showmedians=False,
-        showextrema=False,
+    fig, ax = plt.subplots(figsize=(7.5, 6), constrained_layout=True)
+    fig.patch.set_facecolor("white")
+    ax.set_facecolor("white")
+
+    conditions = (
+        (0, frame.off_percent.to_numpy(dtype=float), "#3274A1", "OFF"),
+        (1, frame.on_percent.to_numpy(dtype=float), "#D98C42", "ON"),
     )
-    for body, color in zip(
-        violins["bodies"], ("tab:blue", "tab:orange")
-    ):
-        body.set_facecolor(color)
-        body.set_edgecolor(color)
-        body.set_alpha(0.28)
 
-    # Retain subtle paired observations so the pairing remains visible.
-    for row in frame.itertuples(index=False):
-        ax.plot(
-            [0, 1], [row.off_percent, row.on_percent],
-            color="0.65", alpha=0.3, linewidth=0.8, zorder=1,
-        )
+    for position, values, color, label in conditions:
+        # Half-violin sits to the left of the condition's centre.
+        # Do not extend KDE tails beyond the observed data range.
+        if len(np.unique(values)) > 1:
+            grid = np.linspace(values.min(), values.max(), 250)
+            density = gaussian_kde(values, bw_method="scott")(grid)
+            density = density / density.max() * 0.25
+            ax.fill_betweenx(
+                grid, position - 0.08 - density, position - 0.08,
+                facecolor=color, edgecolor=color, linewidth=1,
+                alpha=0.22, zorder=1,
+            )
 
-    for position, values, color in (
-        (0, off, "tab:blue"),
-        (1, on, "tab:orange"),
-    ):
-        # Small deterministic jitter keeps overlapping values visible.
+        # Observations appear on the right, with reproducible jitter.
         rng = np.random.default_rng(seed + 100 + position)
-        x = position + rng.uniform(-0.075, 0.075, len(values))
+        jitter = rng.uniform(0.06, 0.20, len(values))
         ax.scatter(
-            x, values, color=color, s=19, alpha=0.7, zorder=3
+            position + jitter, values,
+            s=31, facecolor=color, edgecolor="white",
+            linewidth=0.5, alpha=0.9, zorder=3,
         )
+
         median = float(np.median(values))
-        lower, upper = bootstrap_median_ci(
+        low, high = bootstrap_median_ci(
             values, bootstraps, seed + position
         )
         ax.errorbar(
             position, median,
-            yerr=[[median - lower], [upper - median]],
-            fmt="o", color="0.25",
-            markerfacecolor="0.55", markeredgecolor="white",
-            markersize=11, elinewidth=2.5, capsize=6,
-            capthick=2, zorder=5,
+            yerr=[[median - low], [high - median]],
+            fmt="o", markersize=10,
+            color="#3C4043", markerfacecolor="#757575",
+            markeredgecolor="white", markeredgewidth=1,
+            elinewidth=2, capsize=5, capthick=2, zorder=6,
         )
 
-    ax.axhline(0, color="0.7", linestyle=":", linewidth=0.8)
+    ax.axhline(0, color="#9CA3AF", linestyle="--", linewidth=0.9)
     ax.set(
         xticks=[0, 1],
         xticklabels=["Stimulation OFF", "Stimulation ON"],
-        ylabel="Baseline-relative alpha change (%)",
-        title=f"B | Posterior alpha distributions (n={len(frame)})",
-        xlim=(-0.55, 1.55),
+        xlim=(-0.46, 1.35),
+        ylabel="Alpha power change from baseline (%)",
+        title=f"B | Posterior alpha power (n={len(frame)})",
     )
-    ax.spines[["top", "right"]].set_visible(False)
+    ax.tick_params(axis="both", labelsize=11, length=0)
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.grid(axis="y", color="#E6E8EB", linewidth=0.8)
+    ax.set_axisbelow(True)
     ax.text(
-        0.02, 0.02,
-        "Grey circle: condition median; error bar: 95% bootstrap CI",
-        transform=ax.transAxes, fontsize=9, color="0.35",
+        0.5, -0.13,
+        "Grey circles: condition medians; bars: 95% bootstrap CIs",
+        transform=ax.transAxes, ha="center", va="top",
+        fontsize=9, color="#5D6670",
     )
     return fig
 
@@ -530,7 +535,7 @@ def main():
         "Selected frequencies and channels are then averaged per participant.",
         "Panel A: equal-weight group mean of participant alpha curves, "
         "with SEM = SD across participants / sqrt(n), from -0.3 to 1.3 s.",
-        f"Panel B: violin distributions of paired participant condition means from "
+        f"Panel B: raincloud distributions of participant condition means from "
         f"{args.attention[0]:g} to {args.attention[1]:g} s. "
         "Grey circles are the descriptive median in each condition; "
         "error bars show separate 95% participant-bootstrap percentile "
@@ -585,7 +590,7 @@ def main():
         "Paired ON-minus-OFF participant differences were assessed "
         "using a two-sided Wilcoxon signed-rank test. The sample "
         "median paired difference was reported descriptively. "
-        "In the violin plot, grey circles indicate the median "
+        "In the raincloud plot, grey circles indicate the median "
         "of each condition and error bars indicate 95% participant-"
         "bootstrap CIs; these are descriptive and are not the "
         "Wilcoxon test statistic. "
