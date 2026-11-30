@@ -23,6 +23,7 @@ BASELINE = (-0.3, -0.1)
 ALPHA_WINDOW = (0.1, 0.7)
 ALPHA_HALF_WIDTH_HZ = 2.0
 RELATIVE_ALPHA_FREQS = np.arange(-2.0, 2.01, 0.5)
+RELATIVE_TFR_FREQS = np.arange(-6.0, 18.01, 0.5)
 
 
 def baseline_percent(power, times):
@@ -86,6 +87,21 @@ def load_paired_subject(subject, args, root, trials, parent):
     return times, contrasts, {"on": len(on), "off": len(off)}
 
 
+def align_frequency_map(values, peak_hz, absolute_freqs, relative_freqs):
+    """Interpolate a participant TFR onto its peak-relative frequency axis."""
+    target = peak_hz + relative_freqs
+    if target.min() < absolute_freqs.min() or target.max() > absolute_freqs.max():
+        raise ValueError(
+            f"Peak {peak_hz:g} Hz cannot support relative frequencies "
+            f"{relative_freqs[0]:g} to {relative_freqs[-1]:g} Hz."
+        )
+    return np.stack(
+        [np.interp(target, absolute_freqs, values[:, index])
+         for index in range(values.shape[1])],
+        axis=1,
+    )
+
+
 def summary_page(pdf, counts, skipped, n_permutations, peaks):
     """Write methodological details and inclusion counts."""
     lines = [
@@ -104,7 +120,9 @@ def summary_page(pdf, counts, skipped, n_permutations, peaks):
         "Within participant: (ON-OFF)_right - (ON-OFF)_left.",
         "Thus negative means stronger ON-related suppression on RIGHT.",
         "Positive means stronger ON-related suppression on LEFT.",
-        "Group TFR is the equal-weight mean of within-subject contrasts.",
+        "Group TFR is the equal-weight mean of peak-aligned contrasts.",
+        "TFR y-axis: frequency minus individual peak (-6 to +18 Hz).",
+        "0 Hz is the individual alpha peak (from Q01 CSV).",
         "Two-sided cluster permutation is performed separately for each",
         f"pair ({n_permutations} permutations, cluster-forming p<0.05).",
         "Clusters are connected in frequency/time; p-values are",
@@ -143,13 +161,15 @@ def plot_pair(pdf, pair, subjects, maps, times, freqs, stats, aligned_alpha):
     limit = max(np.nanpercentile(np.abs(mean_map), 99), 1e-6)
     fig, axes = plt.subplots(1, 2, figsize=(13.5, 5.5), layout="constrained")
     image = axes[0].pcolormesh(
-        times, freqs, mean_map, shading="auto",
+        times, RELATIVE_TFR_FREQS, mean_map, shading="auto",
         cmap="RdBu_r", vmin=-limit, vmax=limit,
     )
     axes[0].axvline(0, color="black", ls="--", lw=0.8)
+    axes[0].axhline(0, color="black", ls=":", lw=1.2)
     axes[0].set(
         title=f"Grand mean (ON-OFF)_{pair[1]} - (ON-OFF)_{pair[0]}",
-        xlabel="Time after cue (s)", ylabel="Frequency (Hz)",
+        xlabel="Time after cue (s)",
+        ylabel="Frequency relative to individual alpha peak (Hz)",
     )
     fig.colorbar(image, ax=axes[0], label="Percentage-point difference")
     alpha = aligned_alpha.mean(axis=1)
@@ -199,6 +219,7 @@ def run_paired_asymmetry(args):
     peaks = parent.load_alpha_peaks(peak_path)
     samples = {pair: [] for pair in PAIRS}
     alpha_aligned = {pair: [] for pair in PAIRS}
+    tfr_aligned = {pair: [] for pair in PAIRS}
     membership = {pair: [] for pair in PAIRS}
     skipped = {}
     times = None
@@ -214,19 +235,24 @@ def run_paired_asymmetry(args):
                 times = current_times
             elif not np.allclose(times, current_times):
                 raise ValueError("TFR time axis differs across participants.")
+            # Validate and compute every eligible pair before appending,
+            # so a failed alignment cannot leave partial subject data.
+            prepared = {}
             for pair, values in contrasts.items():
-                absolute_frequencies = peak + RELATIVE_ALPHA_FREQS
-                if (absolute_frequencies.min() < parent.FREQUENCIES.min()
-                        or absolute_frequencies.max() > parent.FREQUENCIES.max()):
-                    raise ValueError("Peak +/-2 Hz exceeds TFR frequency range.")
-                aligned_values = np.stack(
-                    [np.interp(absolute_frequencies, parent.FREQUENCIES,
-                               values[:, index])
-                     for index in range(values.shape[1])],
-                    axis=1,
+                prepared[pair] = (
+                    align_frequency_map(
+                        values, peak, parent.FREQUENCIES,
+                        RELATIVE_ALPHA_FREQS,
+                    ),
+                    align_frequency_map(
+                        values, peak, parent.FREQUENCIES,
+                        RELATIVE_TFR_FREQS,
+                    ),
                 )
-                samples[pair].append(values)
-                alpha_aligned[pair].append(aligned_values)
+            for pair, (aligned_alpha, aligned_tfr) in prepared.items():
+                samples[pair].append(contrasts[pair])
+                alpha_aligned[pair].append(aligned_alpha)
+                tfr_aligned[pair].append(aligned_tfr)
                 membership[pair].append(subject)
             print(f"sub-{subject}: ON={counts['on']}, OFF={counts['off']}; "
                   f"eligible pairs={len(contrasts)}")
@@ -267,6 +293,7 @@ def run_paired_asymmetry(args):
             "min_cluster_p": float(np.min(cluster_p)) if len(cluster_p) else 1.0,
             "cluster_p_values": [float(p) for p in cluster_p],
             "cluster_relative_frequency_hz": [-2.0, 2.0],
+            "grand_tfr_relative_frequency_hz": RELATIVE_TFR_FREQS.tolist(),
             "individual_peaks_hz": {
                 subject: float(peaks[subject])
                 for subject in membership[pair]
@@ -291,7 +318,7 @@ def run_paired_asymmetry(args):
              for pair in PAIRS for subject in membership[pair]},
         )
         for pair in tested:
-            data = np.stack(samples[pair])
+            data = np.stack(tfr_aligned[pair])
             plot_pair(
                 pdf, pair, membership[pair], data, times, freqs,
                 results[str(pair)], np.stack(alpha_aligned[pair]),
