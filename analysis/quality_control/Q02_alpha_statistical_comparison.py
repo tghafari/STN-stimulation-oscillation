@@ -279,7 +279,7 @@ def verified_block_means(frame, by_condition, root, args):
     """
     path = args.trial_csv or (
         root / "derivatives" / "reports" / "group"
-        / "EEG_posterior_channels_block_mapping" / "trial_alpha.csv"
+        / "trials_assigning_to_blocks_report" / "trial_alpha.csv"
     )
     if not path.is_file():
         raise FileNotFoundError(
