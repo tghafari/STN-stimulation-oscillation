@@ -427,7 +427,7 @@ def main():
     block_means = None
     mapping_path = args.trial_csv or (
         root / "derivatives" / "reports" / "group"
-        / "EEG_posterior_channels_block_mapping" / "trial_alpha.csv"
+        / "trials_assigning_to_blocks_report" / "trial_alpha.csv"
     )
     try:
         block_means, mapping_path = verified_block_means(
