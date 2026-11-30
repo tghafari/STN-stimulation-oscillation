@@ -34,7 +34,7 @@ Three PDFs are written to `<PROJECT_ROOT>/derivatives/reports/group/EEG_posterio
 
 ## G03: Figure 4 - quantifying posterior alpha suppression
 
-`G03_figure4_alpha_suppression.py` generates the three paper panels independently and a combined PDF containing full analysis methods, numerical findings, and an editable manuscript Methods/Results draft. It also saves a per-participant CSV and machine-readable JSON summary.
+`G03_figure4_alpha_suppression.py` generates the three paper panels independently and a combined PDF containing full analysis methods, numerical findings, and an editable manuscript Methods/Results draft. It also saves participant-level values and statistics within the PDF report.
 
 Run G02 first for the OFF-derived individual alpha peaks, then run:
 
@@ -50,4 +50,4 @@ Defaults: ROI8; participant-specific OFF alpha peak +/-1 Hz; 0.3-0.8 s attention
 
 The primary outcome is **baseline-relative alpha change** in percentage points, not absolute power. This is a participant-level exploratory comparison; it does not control for stimulation-block order or carryover. Frequency, ROI and time-window selection must be disclosed if informed by the observed data. No missing/bad channels are interpolated. Each participant contributes equally.
 
-Outputs: `<PROJECT_ROOT>/derivatives/reports/group/EEG_posterior_channels_figure4_alpha/`, including `Figure4_alpha_suppression_report.pdf`, standalone 300-dpi PNG and PDF panels in `figures/`, `figure4_participant_values.csv`, `figure4_summary.json`, and `figure4_manuscript_draft.txt`.
+Outputs: `<PROJECT_ROOT>/derivatives/reports/group/EEG_posterior_channels_figure4_alpha/`, containing only `Figure4_alpha_suppression_report.pdf` and standalone 300-dpi PNG and PDF panels in `figures/`. The combined PDF includes methods, three panels, individual participant values, statistical results, and manuscript-ready Methods/Results drafts. No separate CSV, JSON or manuscript text file is written.

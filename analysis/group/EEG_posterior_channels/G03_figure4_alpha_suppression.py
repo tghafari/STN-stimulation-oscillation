@@ -13,8 +13,9 @@ Steps
 7. Plot paired participant ON/OFF values in the 0.3-0.8 s attention window.
 8. Estimate the mean paired ON-OFF difference, 95% bootstrap CI and
    two-sided paired sign-flip permutation p-value.
-9. Save three standalone PNG/PDF panels, participant CSV, summary JSON,
-   a combined methods/results PDF and a manuscript-ready text draft.
+9. Save one combined PDF containing methods, all three figures, full
+   participant results, statistical summary and manuscript-ready text.
+   Save standalone PNG/PDF copies of the three figure panels only.
 
 Default alpha: each participant's OFF-derived peak +/- 1 Hz, loaded
 from G02's individual_alpha_peaks.csv. Optional --band fixed uses 10-12 Hz.
@@ -36,7 +37,6 @@ Run from the repository root:
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 import textwrap
 from pathlib import Path
@@ -321,7 +321,7 @@ def text_page(title, paragraphs):
 
 
 def main():
-    """Save all Figure 4 panels, participant values, methods and report."""
+    """Save the complete PDF report and standalone figure panels only."""
     args = arguments()
     root = resolve_project_root(args.platform, args.project_root)
     peaks = read_peaks(root, args)
@@ -368,7 +368,6 @@ def main():
         print(f"sub-{subject}: ON-OFF = {on_value - off_value:.2f} pp")
 
     frame = pd.DataFrame(rows)
-    frame.to_csv(output / "figure4_participant_values.csv", index=False)
     mask = (
         (times_common >= PLOT_WINDOW[0])
         & (times_common <= PLOT_WINDOW[1])
@@ -380,27 +379,6 @@ def main():
     mean = float(differences.mean())
     ci = bootstrap_ci(differences, args.bootstraps, args.seed)
     p, method = permutation_p(differences, args.permutations, args.seed)
-
-    summary = {
-        "n_participants": len(frame),
-        "participants": args.subjects,
-        "roi": args.roi,
-        "band": args.band,
-        "attention_window_s": list(args.attention),
-        "baseline_s": list(BASELINE),
-        "plot_window_s": list(PLOT_WINDOW),
-        "mean_on_minus_off_percentage_points": mean,
-        "ci95_bootstrap_percentage_points": ci.tolist(),
-        "p_two_sided_signflip": p,
-        "permutation_method": method,
-        "n_bootstraps": args.bootstraps,
-        "n_permutations_requested": args.permutations,
-        "seed": args.seed,
-        "interpretation": "exploratory paired participant-level comparison",
-    }
-    (output / "figure4_summary.json").write_text(
-        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
-    )
 
     band_text = (
         "fixed 10-12 Hz" if args.band == "fixed"
@@ -475,9 +453,29 @@ def main():
         "Do not interpret them as evidence of altered absolute "
         "alpha power without a separate unbaselined analysis.",
     ]
-    (output / "figure4_manuscript_draft.txt").write_text(
-        "\n\n".join(manuscript) + "\n", encoding="utf-8"
+
+    participant_details = [
+        "Subject | OFF (%) | ON (%) | ON-OFF (pp) | "
+        "OFF/ON trials | Good sensors | Peak (Hz) | Band (Hz)"
+    ]
+    for row in frame.itertuples(index=False):
+        peak_text = (
+            f"{row.off_peak_hz:.1f}" if pd.notna(row.off_peak_hz)
+            else "fixed"
+        )
+        participant_details.append(
+            f"sub-{row.subject} | {row.off_percent:.2f} | "
+            f"{row.on_percent:.2f} | {row.difference_pp:+.2f} | "
+            f"{row.n_off_trials}/{row.n_on_trials} | "
+            f"{row.n_channels} | {peak_text} | "
+            f"{row.band_low_hz:.1f}-{row.band_high_hz:.1f}"
+        )
+    participant_details.append(
+        "Sensor identities by participant (only sensors good in both "
+        "conditions):"
     )
+    for row in frame.itertuples(index=False):
+        participant_details.append(f"sub-{row.subject}: {row.channels}")
 
     figures = (
         ("Figure4A_alpha_timecourse", panel_a(times, off, on)),
@@ -493,6 +491,11 @@ def main():
             fig.savefig(figure_dir / f"{name}.pdf")
             pdf.savefig(fig)
             plt.close(fig)
+        for page in text_page(
+            "Figure 4 | Participant-level results", participant_details
+        ):
+            pdf.savefig(page)
+            plt.close(page)
         for page in text_page("Figure 4 | Numerical results", results):
             pdf.savefig(page)
             plt.close(page)
@@ -502,7 +505,7 @@ def main():
             pdf.savefig(page)
             plt.close(page)
 
-    print(f"Saved Figure 4 outputs in: {output}")
+    print(f"Saved combined report and standalone figures in: {output}")
 
 
 if __name__ == "__main__":
