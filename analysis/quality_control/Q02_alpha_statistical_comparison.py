@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""QC01: Compare five statistical approaches to posterior alpha modulation.
+"""QC02: Compare five statistical approaches to posterior alpha modulation.
 
 Steps
 -----
@@ -33,7 +33,7 @@ The participant-paired tests use condition-wise normalized alpha.
 The block model uses block means of the SAME normalized trial values.
 
 Run from repository root:
-python analysis/group/EEG_posterior_channels/quality_control/QC01_alpha_statistical_comparison.py \\
+python analysis/quality_control/Q02_alpha_statistical_comparison.py \\
     --subjects 101 102 103 105 106 107 108 112 113 114 115 116 118 120 121 123
 """
 
