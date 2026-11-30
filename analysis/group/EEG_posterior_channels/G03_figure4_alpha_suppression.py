@@ -278,56 +278,60 @@ def bootstrap_median_ci(values, iterations, seed):
 
 
 def panel_b(frame, bootstraps, seed):
-    """Paired subject values with descriptive medians and bootstrap CIs.
+    """Show condition distributions as violins with participant medians.
 
-    Grey circles show the condition medians; grey error bars are
-    participant-bootstrap 95% CIs for those medians. The Wilcoxon
-    test is instead computed on paired ON-minus-OFF differences.
+    Each violin is a distribution of participant-level alpha values.
+    Grey circles indicate descriptive condition medians, and grey
+    error bars indicate 95% participant-bootstrap CIs for each median.
+    Wilcoxon is computed on paired ON-minus-OFF differences instead.
     """
     fig, ax = plt.subplots(figsize=(8.5, 6), constrained_layout=True)
+    off = frame.off_percent.to_numpy(dtype=float)
+    on = frame.on_percent.to_numpy(dtype=float)
 
+    violins = ax.violinplot(
+        [off, on],
+        positions=[0, 1],
+        widths=0.65,
+        showmeans=False,
+        showmedians=False,
+        showextrema=False,
+    )
+    for body, color in zip(
+        violins["bodies"], ("tab:blue", "tab:orange")
+    ):
+        body.set_facecolor(color)
+        body.set_edgecolor(color)
+        body.set_alpha(0.28)
+
+    # Retain subtle paired observations so the pairing remains visible.
     for row in frame.itertuples(index=False):
         ax.plot(
-            [0, 1],
-            [row.off_percent, row.on_percent],
-            color="0.70",
-            alpha=0.65,
-            linewidth=1.1,
-            zorder=1,
+            [0, 1], [row.off_percent, row.on_percent],
+            color="0.65", alpha=0.3, linewidth=0.8, zorder=1,
         )
 
-    for position, column, color, label in (
-        (0, "off_percent", "tab:blue", "Stimulation OFF"),
-        (1, "on_percent", "tab:orange", "Stimulation ON"),
+    for position, values, color in (
+        (0, off, "tab:blue"),
+        (1, on, "tab:orange"),
     ):
-        values = frame[column].to_numpy(dtype=float)
+        # Small deterministic jitter keeps overlapping values visible.
+        rng = np.random.default_rng(seed + 100 + position)
+        x = position + rng.uniform(-0.075, 0.075, len(values))
         ax.scatter(
-            np.full(len(values), position),
-            values,
-            color=color,
-            s=32,
-            alpha=0.8,
-            label=label,
-            zorder=3,
+            x, values, color=color, s=19, alpha=0.7, zorder=3
         )
         median = float(np.median(values))
         lower, upper = bootstrap_median_ci(
             values, bootstraps, seed + position
         )
         ax.errorbar(
-            position,
-            median,
+            position, median,
             yerr=[[median - lower], [upper - median]],
-            fmt="o",
-            color="0.30",
-            markerfacecolor="0.55",
-            markeredgecolor="white",
-            markersize=11,
-            elinewidth=2.5,
-            capsize=6,
-            capthick=2,
-            zorder=5,
-            label="Median and 95% bootstrap CI" if position == 0 else None,
+            fmt="o", color="0.25",
+            markerfacecolor="0.55", markeredgecolor="white",
+            markersize=11, elinewidth=2.5, capsize=6,
+            capthick=2, zorder=5,
         )
 
     ax.axhline(0, color="0.7", linestyle=":", linewidth=0.8)
@@ -335,11 +339,15 @@ def panel_b(frame, bootstraps, seed):
         xticks=[0, 1],
         xticklabels=["Stimulation OFF", "Stimulation ON"],
         ylabel="Baseline-relative alpha change (%)",
-        title=f"B | Paired alpha modulation (n={len(frame)})",
-        xlim=(-0.35, 1.35),
+        title=f"B | Posterior alpha distributions (n={len(frame)})",
+        xlim=(-0.55, 1.55),
     )
     ax.spines[["top", "right"]].set_visible(False)
-    ax.legend(frameon=False, fontsize=9)
+    ax.text(
+        0.02, 0.02,
+        "Grey circle: condition median; error bar: 95% bootstrap CI",
+        transform=ax.transAxes, fontsize=9, color="0.35",
+    )
     return fig
 
 
@@ -411,7 +419,7 @@ def panel_c(frame, wilcoxon):
         title=(
             "C | Individual alpha differences\n"
             f"Wilcoxon signed-rank: W = {wilcoxon['statistic']:.3g}, "
-            f"two-sided p = {wilcoxon['p']:.3f}"
+            f"two-sided p = {np.floor(wilcoxon['p'] * 1000) / 1000:.3f}"
         ),
     )
     ax.spines[["top", "right"]].set_visible(False)
@@ -522,7 +530,7 @@ def main():
         "Selected frequencies and channels are then averaged per participant.",
         "Panel A: equal-weight group mean of participant alpha curves, "
         "with SEM = SD across participants / sqrt(n), from -0.3 to 1.3 s.",
-        f"Panel B: paired participant condition means from "
+        f"Panel B: violin distributions of paired participant condition means from "
         f"{args.attention[0]:g} to {args.attention[1]:g} s. "
         "Grey circles are the descriptive median in each condition; "
         "error bars show separate 95% participant-bootstrap percentile "
@@ -577,7 +585,7 @@ def main():
         "Paired ON-minus-OFF participant differences were assessed "
         "using a two-sided Wilcoxon signed-rank test. The sample "
         "median paired difference was reported descriptively. "
-        "In the paired-value plot, grey circles indicate the median "
+        "In the violin plot, grey circles indicate the median "
         "of each condition and error bars indicate 95% participant-"
         "bootstrap CIs; these are descriptive and are not the "
         "Wilcoxon test statistic. "
@@ -591,7 +599,7 @@ def main():
         f"ON-minus-OFF alpha difference was "
         f"{wilcoxon['median']:+.2f} percentage points "
         f"(Wilcoxon signed-rank W = {wilcoxon['statistic']:.3g}, "
-        f"two-sided p = {wilcoxon['p']:.3f}). "
+        f"two-sided p = {np.floor(wilcoxon['p'] * 1000) / 1000:.3f}). "
         f"The mean difference was {mean:+.2f} percentage points "
         f"(95% participant-bootstrap CI {ci[0]:.2f} to {ci[1]:.2f}; "
         f"two-sided sign-flip p = {p:.4g}). "

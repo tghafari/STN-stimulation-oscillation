@@ -61,3 +61,7 @@ The report includes detailed processing and statistical methods, participant aud
 #### Figure 4B median summaries
 
 G03's paired participant plot retains individual ON/OFF values and connecting lines. A larger grey circle marks the descriptive median for each condition; grey error bars show 95% participant-bootstrap percentile confidence intervals for those marginal medians. **Wilcoxon is calculated on the paired ON-minus-OFF differences, not on the two separate condition medians.** Panel C reports the two-sided Wilcoxon p-value to three decimal places.
+
+#### Figure 4 violin plot and p-value display
+
+Panel B uses ON and OFF violin distributions of participant-level alpha values, overlaid with small participant dots and subtle paired lines. Grey circles show each condition's descriptive median, with participant-bootstrap 95% CIs. These marginal medians are **not** the statistic tested by Wilcoxon, which uses paired ON-minus-OFF differences. Panel C truncates the displayed two-sided Wilcoxon p-value to three decimal places without rounding; full-precision values are still used for inference. Values below 0.001 may display as 0.000 and must not be interpreted as literally zero.
