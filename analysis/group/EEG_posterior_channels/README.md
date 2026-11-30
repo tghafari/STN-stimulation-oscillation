@@ -69,3 +69,5 @@ Panel B uses ON and OFF violin distributions of participant-level alpha values, 
 #### Figure 4B: publication-style raincloud panel
 
 The previous full violin is replaced by a restrained half-violin/raincloud using SciPy Gaussian KDE and Matplotlib. The left half shows a density estimate truncated to observed values, right-hand points show every participant, and the grey circle with capped error bar shows the descriptive condition median and 95% participant-bootstrap CI. The within-participant Wilcoxon result remains in panel C. For small samples, interpret the density shape cautiously: the participant dots are the observed data.
+
+Figure 4B paired raincloud update: each participant's OFF and ON dots are joined by a thin grey line. The large grey median markers and their 95% participant-bootstrap CIs are positioned on the left half of each violin, away from the individual dots. The paired Wilcoxon test still uses within-participant differences (panel C).
