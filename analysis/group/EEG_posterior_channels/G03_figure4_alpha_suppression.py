@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""G03: Figure 4 - quantify posterior alpha changes during attention.
+"""
+===================================================================
+G03: Figure 4 - quantify posterior alpha changes during attention.
 
 Steps
 -----
@@ -32,6 +34,7 @@ Run from the repository root:
     python analysis/group/EEG_posterior_channels/G03_figure4_alpha_suppression.py \\
         --subjects 101 102 103 105 106 107 108 112 113 114 115 116 118 120 121 123 \\
         --platform mac
+===================================================================
 """
 
 from __future__ import annotations
@@ -101,10 +104,10 @@ def read_peaks(root, args):
     if args.band == "fixed":
         return {}
     path = args.peaks_csv or (
-        root / "derivatives" / "reports" / "group"
-        / "EEG_posterior_channels_alpha_changes_stimOn_stimOff"
-        / "individual_alpha_peaks.csv"
+    root / "derivatives" / "reports" / "group"
+    / "individual_alpha_peaks.csv"
     )
+    
     if not path.is_file():
         raise FileNotFoundError(
             f"Missing OFF-derived alpha peaks: {path}. Run G02 first "
