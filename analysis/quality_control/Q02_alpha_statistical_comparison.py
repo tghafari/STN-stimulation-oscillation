@@ -33,7 +33,7 @@ The participant-paired tests use condition-wise normalized alpha.
 The block model uses block means of the SAME normalized trial values.
 
 Run from repository root:
-python analysis/quality_control/Q02_alpha_statistical_comparison.py \\
+python analysis/quality_control/Q02_alpha_statistical_comparison.py \
     --subjects 101 102 103 105 106 107 108 112 113 114 115 116 118 120 121 123
 """
 
@@ -55,11 +55,12 @@ from matplotlib.backends.backend_pdf import PdfPages
 from scipy import stats
 
 HERE = Path(__file__).resolve().parent
-ANALYSIS = HERE.parents[2]
+ANALYSIS = HERE.parent
 CONFIG = ANALYSIS / "subject" / "EEG_all_channels"
-sys.path.insert(0, str(CONFIG))
+if str(CONFIG) not in sys.path:
+    sys.path.insert(0, str(CONFIG))
 
-from pipeline_config import resolve_project_root, stage_path  # noqa: E402
+from pipeline_config import resolve_project_root, stage_path
 
 ROI8 = ("PO3", "POz", "PO4", "O1", "Oz", "O2", "PO7", "PO8")
 FREQS = np.arange(2.0, 32.0, 0.5)
