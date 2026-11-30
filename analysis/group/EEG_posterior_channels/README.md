@@ -65,3 +65,7 @@ G03's paired participant plot retains individual ON/OFF values and connecting li
 #### Figure 4 violin plot and p-value display
 
 Panel B uses ON and OFF violin distributions of participant-level alpha values, overlaid with small participant dots and subtle paired lines. Grey circles show each condition's descriptive median, with participant-bootstrap 95% CIs. These marginal medians are **not** the statistic tested by Wilcoxon, which uses paired ON-minus-OFF differences. Panel C truncates the displayed two-sided Wilcoxon p-value to three decimal places without rounding; full-precision values are still used for inference. Values below 0.001 may display as 0.000 and must not be interpreted as literally zero.
+
+#### Figure 4B: publication-style raincloud panel
+
+The previous full violin is replaced by a restrained half-violin/raincloud using SciPy Gaussian KDE and Matplotlib. The left half shows a density estimate truncated to observed values, right-hand points show every participant, and the grey circle with capped error bar shows the descriptive condition median and 95% participant-bootstrap CI. The within-participant Wilcoxon result remains in panel C. For small samples, interpret the density shape cautiously: the participant dots are the observed data.
