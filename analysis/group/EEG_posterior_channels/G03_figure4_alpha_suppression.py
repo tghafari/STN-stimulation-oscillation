@@ -78,7 +78,7 @@ def arguments():
     parser.add_argument("--band", choices=("peak", "fixed"), default="peak")
     parser.add_argument("--peaks-csv", type=Path, default=None)
     parser.add_argument("--half-width", type=float, default=2.0)
-    parser.add_argument("--attention", nargs=2, type=float, default=(0.3, 0.8))
+    parser.add_argument("--attention", nargs=2, type=float, default=(0.1, 0.7))
     parser.add_argument("--n-jobs", type=int, default=4)
     parser.add_argument("--permutations", type=int, default=20000)
     parser.add_argument("--bootstraps", type=int, default=20000)
