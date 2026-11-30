@@ -13,8 +13,9 @@ Steps
 5. Average each participant's selected alpha frequencies and good ROI sensors.
 6. Plot group mean +/- SEM across PARTICIPANTS from -0.3 to 1.3 s.
 7. Plot paired participant ON/OFF values in the 0.3-0.8 s attention window.
-8. Estimate the mean paired ON-OFF difference, 95% bootstrap CI and
-   two-sided paired sign-flip permutation p-value.
+8. Quantify participant ON-OFF differences with a two-sided Wilcoxon
+   signed-rank test; also report the median paired difference.
+   Retain mean difference, bootstrap CI and sign-flip p as secondary checks.
 9. Save one combined PDF containing methods, all three figures, full
    participant results, statistical summary and manuscript-ready text.
    Save standalone PNG/PDF copies of the three figure panels only.
@@ -51,6 +52,7 @@ import mne
 import numpy as np
 import pandas as pd
 from matplotlib.backends.backend_pdf import PdfPages
+from scipy import stats
 
 HERE = Path(__file__).resolve().parent
 SUBJECT_DIR = HERE.parents[1] / "subject" / "EEG_all_channels"
@@ -265,42 +267,121 @@ def panel_a(times, off, on):
 
 
 def panel_b(frame):
-    """Paired ON/OFF participant values; participant is one paired unit."""
-    fig, ax = plt.subplots(figsize=(7.4, 5.4), constrained_layout=True)
+    """Plot each participant's paired ON and OFF alpha modulation."""
+    fig, ax = plt.subplots(figsize=(8.5, 6), constrained_layout=True)
+
     for row in frame.itertuples(index=False):
         ax.plot(
-            [0, 1], [row.off_percent, row.on_percent],
-            color="0.65", alpha=0.65, linewidth=1.1
+            [0, 1],
+            [row.off_percent, row.on_percent],
+            color="0.65",
+            alpha=0.7,
+            linewidth=1.1,
+            zorder=1,
         )
-        ax.scatter([0, 1], [row.off_percent, row.on_percent],
-                   c=["tab:blue", "tab:orange"], s=25, zorder=3)
+
+    ax.scatter(
+        np.zeros(len(frame)),
+        frame.off_percent,
+        color="tab:blue",
+        s=38,
+        label="Stimulation OFF",
+        zorder=3,
+    )
+    ax.scatter(
+        np.ones(len(frame)),
+        frame.on_percent,
+        color="tab:orange",
+        s=38,
+        label="Stimulation ON",
+        zorder=3,
+    )
+
+    ax.axhline(0, color="0.7", linestyle=":", linewidth=0.8)
     ax.set(
         xticks=[0, 1],
         xticklabels=["Stimulation OFF", "Stimulation ON"],
-        ylabel="Attention-window alpha change (%)",
-        title="B | Paired participant alpha values",
-        xlim=(-0.4, 1.4),
+        ylabel="Baseline-relative alpha change (%)",
+        title=f"B | Paired alpha modulation (n={len(frame)})",
+        xlim=(-0.35, 1.35),
     )
+    ax.spines[["top", "right"]].set_visible(False)
     return fig
 
 
-def panel_c(frame, mean, ci, p):
-    """Participant signed effects and mean 95% bootstrap CI."""
+def wilcoxon_results(differences):
+    """Compute a two-sided signed-rank test on participant differences.
+
+    Zero differences are omitted from ranking (Wilcox convention).
+    SciPy's 'auto' method selects an appropriate calculation; ties
+    and zeros can affect whether the p-value is exact.
+    """
+    differences = np.asarray(differences, dtype=float)
+    if not np.isfinite(differences).all():
+        raise ValueError("Nonfinite paired alpha differences")
+
+    n_zero = int(np.count_nonzero(differences == 0))
+    if n_zero == len(differences):
+        return {
+            "statistic": 0.0,
+            "p": 1.0,
+            "median": 0.0,
+            "n_zero": n_zero,
+            "n_negative": 0,
+            "n_positive": 0,
+        }
+
+    result = stats.wilcoxon(
+        differences,
+        alternative="two-sided",
+        zero_method="wilcox",
+        method="auto",
+    )
+    return {
+        "statistic": float(result.statistic),
+        "p": float(result.pvalue),
+        "median": float(np.median(differences)),
+        "n_zero": n_zero,
+        "n_negative": int(np.count_nonzero(differences < 0)),
+        "n_positive": int(np.count_nonzero(differences > 0)),
+    }
+
+
+def panel_c(frame, wilcoxon):
+    """Show each signed participant effect and the Wilcoxon results.
+
+    The red vertical line indicates the sample median paired difference.
+    No confidence interval for the median is implied.
+    """
     ordered = frame.sort_values("difference_pp")
-    fig, ax = plt.subplots(figsize=(8.5, max(5.5, len(frame) * 0.27)),
-                           constrained_layout=True)
+    fig, ax = plt.subplots(
+        figsize=(9, max(6, len(frame) * 0.33)),
+        constrained_layout=True,
+    )
     y = np.arange(len(ordered))
-    ax.scatter(ordered.difference_pp, y, color="tab:purple", s=30)
+    effects = ordered.difference_pp.to_numpy()
+    colors = np.where(effects < 0, "tab:blue", "tab:orange")
+
+    ax.scatter(effects, y, c=colors, s=45, zorder=3)
     ax.axvline(0, color="black", linestyle="--", linewidth=1)
-    ax.axvline(mean, color="tab:red", linewidth=1.5)
-    ax.axvspan(ci[0], ci[1], color="tab:red", alpha=0.13)
+    ax.axvline(
+        wilcoxon["median"],
+        color="tab:red",
+        linewidth=2,
+        label=f"Median ON - OFF: {wilcoxon['median']:+.2f} pp",
+    )
     ax.set(
         yticks=y,
         yticklabels=["sub-" + s for s in ordered.subject],
-        xlabel="ON - OFF (percentage points)",
-        title=f"C | Mean = {mean:.2f} pp; 95% CI [{ci[0]:.2f}, "
-              f"{ci[1]:.2f}]; p = {p:.4g}",
+        xlabel="Stimulation ON - OFF (percentage points)",
+        title=(
+            "C | Individual alpha differences\n"
+            f"Wilcoxon signed-rank: W = {wilcoxon['statistic']:.3g}, "
+            f"two-sided p = {wilcoxon['p']:.4g}"
+        ),
     )
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(loc="best", frameon=False)
     return fig
 
 
@@ -382,6 +463,7 @@ def main():
     mean = float(differences.mean())
     ci = bootstrap_ci(differences, args.bootstraps, args.seed)
     p, method = permutation_p(differences, args.permutations, args.seed)
+    wilcoxon = wilcoxon_results(differences)
 
     band_text = (
         "fixed 10-12 Hz" if args.band == "fixed"
@@ -408,9 +490,12 @@ def main():
         "with SEM = SD across participants / sqrt(n), from -0.3 to 1.3 s.",
         f"Panel B: paired participant condition means from "
         f"{args.attention[0]:g} to {args.attention[1]:g} s.",
-        "Panel C: participant ON-minus-OFF effects in percentage points; "
-        "mean paired difference and 95% percentile bootstrap CI obtained "
-        "by resampling participants with replacement.",
+        "Panel C: participant ON-minus-OFF effects in percentage points, "
+        "with the sample median and two-sided Wilcoxon signed-rank W/p. "
+        "The test ranks absolute nonzero paired differences; a location "
+        "interpretation assumes a reasonably symmetric difference distribution.",
+        "Secondary summary: mean paired difference and 95% percentile "
+        "bootstrap CI obtained by resampling participants with replacement.",
         f"Two-sided participant sign-flip test: {method}; "
         f"seed {args.seed}; requested Monte Carlo draws {args.permutations}.",
         "Limitations: frequency, ROI and attention-window selection may "
@@ -420,6 +505,15 @@ def main():
         "This analysis does not test absolute (unbaselined) alpha power.",
     ]
     results = [
+        f"Wilcoxon signed-rank W = {wilcoxon['statistic']:.4g}; "
+        f"two-sided p = {wilcoxon['p']:.5g}.",
+        f"Median paired ON-OFF difference = {wilcoxon['median']:+.3f} pp.",
+        f"Negative differences: {wilcoxon['n_negative']}; "
+        f"positive: {wilcoxon['n_positive']}; "
+        f"exact zeros: {wilcoxon['n_zero']}.",
+        "Wilcoxon p-values may use an approximation when there are "
+        "ties or zeros; the median is descriptive, not a Wilcoxon CI.",
+        "Secondary mean-based sensitivity analysis:",
         f"Mean paired ON-OFF difference: {mean:.3f} percentage points.",
         f"95% participant-bootstrap CI: [{ci[0]:.3f}, {ci[1]:.3f}] pp.",
         f"Two-sided participant sign-flip p = {p:.5g} ({method}).",
@@ -440,17 +534,25 @@ def main():
         f"Alpha was averaged over {band_text} and retained good sensors "
         f"from ROI{args.roi}. Participant alpha curves were averaged with "
         "equal weight; shading indicates SEM across participants. "
-        f"The primary comparison was mean alpha change from "
+        f"The participant-level comparison was alpha change from "
         f"{args.attention[0]:g} to {args.attention[1]:g} s after cue onset. "
-        "Paired ON-minus-OFF participant differences were tested with "
-        "a two-sided sign-flip permutation test, and a 95% CI for the "
-        "mean difference was obtained by participant bootstrap.",
+        "Paired ON-minus-OFF participant differences were assessed "
+        "using a two-sided Wilcoxon signed-rank test. The sample "
+        "median paired difference was reported descriptively. "
+        "As a secondary mean-based sensitivity analysis, a "
+        "two-sided participant sign-flip permutation test was "
+        "performed and a 95% percentile bootstrap confidence interval "
+        "for the mean paired difference was calculated.",
         "RESULTS (editable draft; report as exploratory if windows "
         "were chosen after inspecting the data): "
-        f"In {len(frame)} participants, stimulation ON minus OFF "
-        f"was {mean:.2f} percentage points (95% bootstrap CI "
-        f"{ci[0]:.2f} to {ci[1]:.2f}; two-sided sign-flip "
-        f"p = {p:.4g}). "
+        f"In {len(frame)} participants, the median stimulation "
+        f"ON-minus-OFF alpha difference was "
+        f"{wilcoxon['median']:+.2f} percentage points "
+        f"(Wilcoxon signed-rank W = {wilcoxon['statistic']:.3g}, "
+        f"two-sided p = {wilcoxon['p']:.4g}). "
+        f"The mean difference was {mean:+.2f} percentage points "
+        f"(95% participant-bootstrap CI {ci[0]:.2f} to {ci[1]:.2f}; "
+        f"two-sided sign-flip p = {p:.4g}). "
         "These values describe baseline-relative posterior alpha "
         "modulation during the selected cue-attention window. "
         "Do not interpret them as evidence of altered absolute "
@@ -483,7 +585,7 @@ def main():
     figures = (
         ("Figure4A_alpha_timecourse", panel_a(times, off, on)),
         ("Figure4B_paired_alpha", panel_b(frame)),
-        ("Figure4C_effect_size", panel_c(frame, mean, ci, p)),
+        ("Figure4C_effect_size", panel_c(frame, wilcoxon)),
     )
     with PdfPages(output / "Figure4_alpha_suppression_report.pdf") as pdf:
         for page in text_page("Figure 4 | Analysis methods", methods):
