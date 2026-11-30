@@ -278,68 +278,91 @@ def bootstrap_median_ci(values, iterations, seed):
 
 
 def panel_b(frame, bootstraps, seed):
-    """Publication-style paired raincloud plot of participant alpha values.
+    """Paired raincloud: half-violins, paired dots and median intervals.
 
-    Half-violins show smoothed marginal distributions. Dots show the
-    observed participant values, not simulated samples. Large dark-grey
-    circles and capped bars show descriptive condition medians and their
-    95% participant-bootstrap percentile confidence intervals.
-
-    This panel is descriptive. The Wilcoxon test in panel C operates
-    on within-participant ON-minus-OFF differences, not the medians
-    of the separate marginal distributions.
+    Each subject's OFF and ON observations are joined by a grey line.
+    The median and its 95% participant-bootstrap CI sit INSIDE the
+    left half-violin, not over the paired dots on the right.
+    These marginal summaries are descriptive; Wilcoxon in panel C
+    tests the signed within-subject ON-minus-OFF differences.
     """
     from scipy.stats import gaussian_kde
 
-    fig, ax = plt.subplots(figsize=(7.5, 6), constrained_layout=True)
+    fig, ax = plt.subplots(figsize=(8.4, 6), constrained_layout=True)
     fig.patch.set_facecolor("white")
     ax.set_facecolor("white")
 
-    conditions = (
-        (0, frame.off_percent.to_numpy(dtype=float), "#3274A1", "OFF"),
-        (1, frame.on_percent.to_numpy(dtype=float), "#D98C42", "ON"),
-    )
+    off = frame.off_percent.to_numpy(dtype=float)
+    on = frame.on_percent.to_numpy(dtype=float)
 
-    for position, values, color, label in conditions:
-        # Half-violin sits to the left of the condition's centre.
-        # Do not extend KDE tails beyond the observed data range.
+    # A single horizontal offset for each participant preserves pairing.
+    rng = np.random.default_rng(seed + 100)
+    offsets = rng.uniform(0.07, 0.17, len(frame))
+    x_off = offsets
+    x_on = 1.0 + offsets
+
+    # Draw the participant connections first, behind all other elements.
+    for index in range(len(frame)):
+        ax.plot(
+            [x_off[index], x_on[index]],
+            [off[index], on[index]],
+            color="#A5A9AD", alpha=0.55,
+            linewidth=0.85, zorder=2,
+        )
+
+    for position, values, x, color in (
+        (0, off, x_off, "#3274A1"),
+        (1, on, x_on, "#D98C42"),
+    ):
+        # Left half of each violin contains density and summary marker.
         if len(np.unique(values)) > 1:
             grid = np.linspace(values.min(), values.max(), 250)
             density = gaussian_kde(values, bw_method="scott")(grid)
-            density = density / density.max() * 0.25
+            density /= density.max()
             ax.fill_betweenx(
-                grid, position - 0.08 - density, position - 0.08,
-                facecolor=color, edgecolor=color, linewidth=1,
-                alpha=0.22, zorder=1,
+                grid,
+                position - 0.30 * density,
+                position,
+                facecolor=color,
+                edgecolor=color,
+                linewidth=1,
+                alpha=0.22,
+                zorder=1,
             )
 
-        # Observations appear on the right, with reproducible jitter.
-        rng = np.random.default_rng(seed + 100 + position)
-        jitter = rng.uniform(0.06, 0.20, len(values))
         ax.scatter(
-            position + jitter, values,
-            s=31, facecolor=color, edgecolor="white",
-            linewidth=0.5, alpha=0.9, zorder=3,
+            x, values, s=29, facecolor=color,
+            edgecolor="white", linewidth=0.6,
+            alpha=0.95, zorder=4,
         )
 
         median = float(np.median(values))
-        low, high = bootstrap_median_ci(
+        lower, upper = bootstrap_median_ci(
             values, bootstraps, seed + position
         )
+        # The median and CI are placed on the half-violin.
+        summary_x = position - 0.14
         ax.errorbar(
-            position, median,
-            yerr=[[median - low], [high - median]],
-            fmt="o", markersize=10,
-            color="#3C4043", markerfacecolor="#757575",
-            markeredgecolor="white", markeredgewidth=1,
-            elinewidth=2, capsize=5, capthick=2, zorder=6,
+            summary_x,
+            median,
+            yerr=[[median - lower], [upper - median]],
+            fmt="o",
+            color="#454545",
+            markerfacecolor="#777777",
+            markeredgecolor="white",
+            markeredgewidth=0.9,
+            markersize=10,
+            elinewidth=2.2,
+            capsize=5,
+            capthick=2,
+            zorder=6,
         )
 
     ax.axhline(0, color="#9CA3AF", linestyle="--", linewidth=0.9)
     ax.set(
         xticks=[0, 1],
         xticklabels=["Stimulation OFF", "Stimulation ON"],
-        xlim=(-0.46, 1.35),
+        xlim=(-0.45, 1.32),
         ylabel="Alpha power change from baseline (%)",
         title=f"B | Posterior alpha power (n={len(frame)})",
     )
@@ -350,8 +373,8 @@ def panel_b(frame, bootstraps, seed):
     ax.text(
         0.5, -0.13,
         "Grey circles: condition medians; bars: 95% bootstrap CIs",
-        transform=ax.transAxes, ha="center", va="top",
-        fontsize=9, color="#5D6670",
+        transform=ax.transAxes,
+        ha="center", va="top", fontsize=9, color="#5D6670",
     )
     return fig
 
