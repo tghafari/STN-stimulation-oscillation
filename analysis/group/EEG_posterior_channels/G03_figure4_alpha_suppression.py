@@ -240,22 +240,45 @@ def bootstrap_ci(differences, iterations, seed):
     return np.percentile(means, [2.5, 97.5])
 
 
+# Shared manuscript palette: condition and effect direction are distinct.
+OFF_COLOR = "#315D78"       # muted slate blue
+ON_COLOR = "#A65B76"        # dusty rose
+DECREASE_COLOR = "#398579"  # muted teal
+INCREASE_COLOR = "#B47745"  # warm copper
+NEUTRAL = "#9BA1A6"
+INK = "#30363D"
+
+
+def style_panel(ax):
+    """Apply consistent, restrained manuscript styling to every panel."""
+    ax.figure.patch.set_facecolor("white")
+    ax.set_facecolor("white")
+    ax.spines[["top", "right"]].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(INK)
+        ax.spines[side].set_linewidth(0.8)
+    ax.tick_params(colors=INK, labelsize=10, width=0.8)
+    ax.xaxis.label.set_color(INK)
+    ax.yaxis.label.set_color(INK)
+    ax.title.set_color(INK)
+
+
 def panel_a(times, off, on):
     """Group mean +/- between-participant SEM, never trial SEM."""
     fig, ax = plt.subplots(figsize=(9, 5.4), constrained_layout=True)
     for values, color, label in (
-        (off, "tab:blue", "STN stimulation OFF"),
-        (on, "tab:orange", "STN stimulation ON"),
+        (off, OFF_COLOR, "STN stimulation OFF"),
+        (on, ON_COLOR, "STN stimulation ON"),
     ):
         mean = values.mean(axis=0)
         sem = values.std(axis=0, ddof=1) / np.sqrt(len(values))
         ax.plot(times, mean, color=color, linewidth=2, label=label)
         ax.fill_between(
-            times, mean - sem, mean + sem, color=color, alpha=0.22
+            times, mean - sem, mean + sem, color=color, alpha=0.18
         )
-    ax.axvline(0, color="black", linestyle="--", linewidth=1)
-    ax.axvline(1.2, color="gray", linestyle="--", linewidth=1)
-    ax.axhline(0, color="gray", linewidth=0.7)
+    ax.axvline(0, color=INK, linestyle="--", linewidth=1)
+    ax.axvline(1.2, color=NEUTRAL, linestyle="--", linewidth=1)
+    ax.axhline(0, color=NEUTRAL, linewidth=0.7)
     ax.set(
         title=f"A | Posterior alpha (n={len(off)} participants)",
         xlabel="Time relative to cue onset (s)",
@@ -263,6 +286,7 @@ def panel_a(times, off, on):
         xlim=PLOT_WINDOW,
     )
     ax.legend(frameon=False)
+    style_panel(ax)
     return fig
 
 
@@ -284,8 +308,8 @@ def panel_b(frame, bootstraps, seed):
     fig, ax = plt.subplots(figsize=(5.2, 6.0), constrained_layout=True)
     off = frame.off_percent.to_numpy(dtype=float)
     on = frame.on_percent.to_numpy(dtype=float)
-    off_color, on_color = "#285E80", "#A65C76"
-    decrease, increase, unchanged = "#65A99A", "#C58D70", "#A6A6A6"
+    off_color, on_color = OFF_COLOR, ON_COLOR
+    decrease, increase, unchanged = DECREASE_COLOR, INCREASE_COLOR, NEUTRAL
 
     for before, after in zip(off, on):
         color = decrease if after < before else (
@@ -300,14 +324,14 @@ def panel_b(frame, bootstraps, seed):
     ax.scatter(np.ones(len(on)), on, color=on_color, s=23, zorder=3)
 
     medians = [float(np.median(values)) for values in (off, on)]
-    ax.plot([0, 1], medians, color="#202020", linewidth=1.8, zorder=5)
+    ax.plot([0, 1], medians, color=INK, linewidth=1.8, zorder=5)
     for position, values in enumerate((off, on)):
         median = medians[position]
         low, high = bootstrap_median_ci(values, bootstraps, seed + position)
         ax.errorbar(
             position, median,
             yerr=[[median - low], [high - median]],
-            fmt="D", color="#202020", markersize=6,
+            fmt="D", color=INK, markersize=6,
             elinewidth=1.6, capsize=4, zorder=6,
         )
 
@@ -316,7 +340,7 @@ def panel_b(frame, bootstraps, seed):
                label="OFF", markersize=4),
         Line2D([], [], marker="o", linestyle="none", color=on_color,
                label="ON", markersize=4),
-        Line2D([], [], color="#202020", marker="D",
+        Line2D([], [], color=INK, marker="D",
                label="Median (95% CI)", markersize=4),
         Line2D([], [], color=decrease, label="Decrease"),
         Line2D([], [], color=increase, label="Increase"),
@@ -326,7 +350,7 @@ def panel_b(frame, bootstraps, seed):
         handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.02),
         ncol=3, frameon=False, fontsize=8, columnspacing=1.0,
     )
-    ax.axhline(0, color="0.75", linestyle=":", linewidth=0.8, zorder=0)
+    ax.axhline(0, color=NEUTRAL, linestyle=":", linewidth=0.8, zorder=0)
     ax.set(
         xticks=[0, 1], xticklabels=["Stimulation OFF", "Stimulation ON"],
         xlim=(-0.16, 1.16),
@@ -335,6 +359,7 @@ def panel_b(frame, bootstraps, seed):
     ax.spines[["top", "right"]].set_visible(False)
     ax.tick_params(labelsize=10)
     ax.margins(y=0.08)
+    style_panel(ax)
     return fig
 
 
@@ -379,7 +404,7 @@ def wilcoxon_results(differences):
 def panel_c(frame, wilcoxon):
     """Show each signed participant effect and the Wilcoxon results.
 
-    The red vertical line indicates the sample median paired difference.
+    The charcoal vertical line indicates the sample median paired difference.
     No confidence interval for the median is implied.
     """
     ordered = frame.sort_values("difference_pp")
@@ -389,13 +414,16 @@ def panel_c(frame, wilcoxon):
     )
     y = np.arange(len(ordered))
     effects = ordered.difference_pp.to_numpy()
-    colors = np.where(effects < 0, "tab:blue", "tab:orange")
+    colors = np.where(
+        effects < 0, DECREASE_COLOR,
+        np.where(effects > 0, INCREASE_COLOR, NEUTRAL),
+    )
 
     ax.scatter(effects, y, c=colors, s=45, zorder=3)
     ax.axvline(0, color="black", linestyle="--", linewidth=1)
     ax.axvline(
         wilcoxon["median"],
-        color="tab:red",
+        color=INK,
         linewidth=2,
         label=f"Median ON - OFF: {wilcoxon['median']:+.2f} pp",
     )
@@ -411,6 +439,7 @@ def panel_c(frame, wilcoxon):
     )
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(loc="best", frameon=False)
+    style_panel(ax)
     return fig
 
 
