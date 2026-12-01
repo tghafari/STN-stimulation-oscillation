@@ -278,104 +278,63 @@ def bootstrap_median_ci(values, iterations, seed):
 
 
 def panel_b(frame, bootstraps, seed):
-    """Paired raincloud: half-violins, paired dots and median intervals.
+    """Paired slope plot with direction-coded lines and median CIs."""
+    from matplotlib.lines import Line2D
 
-    Each subject's OFF and ON observations are joined by a grey line.
-    The median and its 95% participant-bootstrap CI sit INSIDE the
-    left half-violin, not over the paired dots on the right.
-    These marginal summaries are descriptive; Wilcoxon in panel C
-    tests the signed within-subject ON-minus-OFF differences.
-    """
-    from scipy.stats import gaussian_kde
-
-    fig, ax = plt.subplots(figsize=(8.4, 6), constrained_layout=True)
-    fig.patch.set_facecolor("white")
-    ax.set_facecolor("white")
-
+    fig, ax = plt.subplots(figsize=(5.2, 6.0), constrained_layout=True)
     off = frame.off_percent.to_numpy(dtype=float)
     on = frame.on_percent.to_numpy(dtype=float)
+    off_color, on_color = "#285E80", "#A65C76"
+    decrease, increase, unchanged = "#65A99A", "#C58D70", "#A6A6A6"
 
-    # A single horizontal offset for each participant preserves pairing.
-    rng = np.random.default_rng(seed + 100)
-    offsets = rng.uniform(0.07, 0.17, len(frame))
-    x_off = offsets
-    x_on = 1.0 + offsets
-
-    # Draw the participant connections first, behind all other elements.
-    for index in range(len(frame)):
+    for before, after in zip(off, on):
+        color = decrease if after < before else (
+            increase if after > before else unchanged
+        )
         ax.plot(
-            [x_off[index], x_on[index]],
-            [off[index], on[index]],
-            color="#A5A9AD", alpha=0.55,
-            linewidth=0.85, zorder=2,
+            [0, 1], [before, after], color=color,
+            alpha=0.65, linewidth=0.9, zorder=2,
         )
 
-    for position, values, x, color in (
-        (0, off, x_off, "#3274A1"),
-        (1, on, x_on, "#D98C42"),
-    ):
-        # Left half of each violin contains density and summary marker.
-        if len(np.unique(values)) > 1:
-            grid = np.linspace(values.min(), values.max(), 250)
-            density = gaussian_kde(values, bw_method="scott")(grid)
-            density /= density.max()
-            ax.fill_betweenx(
-                grid,
-                position - 0.30 * density,
-                position,
-                facecolor=color,
-                edgecolor=color,
-                linewidth=1,
-                alpha=0.22,
-                zorder=1,
-            )
+    ax.scatter(np.zeros(len(off)), off, color=off_color, s=23, zorder=3)
+    ax.scatter(np.ones(len(on)), on, color=on_color, s=23, zorder=3)
 
-        ax.scatter(
-            x, values, s=29, facecolor=color,
-            edgecolor="white", linewidth=0.6,
-            alpha=0.95, zorder=4,
-        )
-
-        median = float(np.median(values))
-        lower, upper = bootstrap_median_ci(
-            values, bootstraps, seed + position
-        )
-        # The median and CI are placed on the half-violin.
-        summary_x = position - 0.14
+    medians = [float(np.median(values)) for values in (off, on)]
+    ax.plot([0, 1], medians, color="#202020", linewidth=1.8, zorder=5)
+    for position, values in enumerate((off, on)):
+        median = medians[position]
+        low, high = bootstrap_median_ci(values, bootstraps, seed + position)
         ax.errorbar(
-            summary_x,
-            median,
-            yerr=[[median - lower], [upper - median]],
-            fmt="o",
-            color="#454545",
-            markerfacecolor="#777777",
-            markeredgecolor="white",
-            markeredgewidth=0.9,
-            markersize=10,
-            elinewidth=2.2,
-            capsize=5,
-            capthick=2,
-            zorder=6,
+            position, median,
+            yerr=[[median - low], [high - median]],
+            fmt="D", color="#202020", markersize=6,
+            elinewidth=1.6, capsize=4, zorder=6,
         )
 
-    ax.axhline(0, color="#9CA3AF", linestyle="--", linewidth=0.9)
+    handles = [
+        Line2D([], [], marker="o", linestyle="none", color=off_color,
+               label="OFF", markersize=4),
+        Line2D([], [], marker="o", linestyle="none", color=on_color,
+               label="ON", markersize=4),
+        Line2D([], [], color="#202020", marker="D",
+               label="Median (95% CI)", markersize=4),
+        Line2D([], [], color=decrease, label="Decrease"),
+        Line2D([], [], color=increase, label="Increase"),
+        Line2D([], [], color=unchanged, label="No change"),
+    ]
+    ax.legend(
+        handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.02),
+        ncol=3, frameon=False, fontsize=8, columnspacing=1.0,
+    )
+    ax.axhline(0, color="0.75", linestyle=":", linewidth=0.8, zorder=0)
     ax.set(
-        xticks=[0, 1],
-        xticklabels=["Stimulation OFF", "Stimulation ON"],
-        xlim=(-0.45, 1.32),
+        xticks=[0, 1], xticklabels=["Stimulation OFF", "Stimulation ON"],
+        xlim=(-0.16, 1.16),
         ylabel="Alpha power change from baseline (%)",
-        title=f"B | Posterior alpha power (n={len(frame)})",
     )
-    ax.tick_params(axis="both", labelsize=11, length=0)
-    ax.spines[["top", "right", "left"]].set_visible(False)
-    ax.grid(axis="y", color="#E6E8EB", linewidth=0.8)
-    ax.set_axisbelow(True)
-    ax.text(
-        0.5, -0.13,
-        "Grey circles: condition medians; bars: 95% bootstrap CIs",
-        transform=ax.transAxes,
-        ha="center", va="top", fontsize=9, color="#5D6670",
-    )
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.tick_params(labelsize=10)
+    ax.margins(y=0.08)
     return fig
 
 
@@ -558,9 +517,9 @@ def main():
         "Selected frequencies and channels are then averaged per participant.",
         "Panel A: equal-weight group mean of participant alpha curves, "
         "with SEM = SD across participants / sqrt(n), from -0.3 to 1.3 s.",
-        f"Panel B: raincloud distributions of participant condition means from "
+        f"Panel B: paired slope plot of participant condition means from "
         f"{args.attention[0]:g} to {args.attention[1]:g} s. "
-        "Grey circles are the descriptive median in each condition; "
+        "Black diamonds are the descriptive median in each condition; "
         "error bars show separate 95% participant-bootstrap percentile "
         "CIs for those condition medians. Wilcoxon does NOT test "
         "the two marginal condition medians: it ranks paired differences.",
@@ -613,7 +572,7 @@ def main():
         "Paired ON-minus-OFF participant differences were assessed "
         "using a two-sided Wilcoxon signed-rank test. The sample "
         "median paired difference was reported descriptively. "
-        "In the raincloud plot, grey circles indicate the median "
+        "In the paired slope plot, black diamonds indicate the median "
         "of each condition and error bars indicate 95% participant-"
         "bootstrap CIs; these are descriptive and are not the "
         "Wilcoxon test statistic. "
