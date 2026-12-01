@@ -683,7 +683,7 @@ def main():
     """Create three PDF reports from verified participant-specific epochs."""
     args = parse_args()
     if args.paired_asymmetry_only:
-        from paired_sensor_asymmetry import run_paired_asymmetry
+        from analysis.group.EEG_posterior_channels.stimulation_laterality.L02_paired_sensor_asymmetry import run_paired_asymmetry
         run_paired_asymmetry(args)
         return
     root = resolve_project_root(args.platform, args.project_root)
