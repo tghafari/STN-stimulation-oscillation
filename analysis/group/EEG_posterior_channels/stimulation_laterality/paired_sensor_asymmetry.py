@@ -1,4 +1,4 @@
-"""Paired right-minus-left sensor DBS effect, independent PDF-only mode.
+"""Paired right-minus-left sensor DBS effect, independent report and figure export mode.
 
 All subject comparisons use good, homologous channels from the same
 participant and the same ON/OFF epochs. Baseline-correct each condition
@@ -155,8 +155,9 @@ def summary_page(pdf, counts, skipped, n_permutations, peaks):
     plt.close(fig)
 
 
-def plot_pair(pdf, pair, subjects, maps, times, freqs, stats, aligned_alpha):
-    """Add a grand-average TFR and time course for a sensor pair."""
+def plot_pair(pdf, pair, subjects, maps, times, freqs, stats, aligned_alpha,
+              figure_dir):
+    """Add a grand-average TFR and time course to the report and export both."""
     mean_map = maps.mean(axis=0)
     limit = max(np.nanpercentile(np.abs(mean_map), 99), 1e-6)
     fig, axes = plt.subplots(1, 2, figsize=(13.5, 5.5), layout="constrained")
@@ -188,12 +189,16 @@ def plot_pair(pdf, pair, subjects, maps, times, freqs, stats, aligned_alpha):
         f"scalar p={stats['p_scalar']:.4g} | "
         f"cluster min p={stats['min_cluster_p']:.4g}",
     )
+    # Export the same two-panel figure included in the report.
+    stem = f"{pair[1]}_minus_{pair[0]}_paired_asymmetry"
+    fig.savefig(figure_dir / f"{stem}.png", dpi=300, bbox_inches="tight")
+    fig.savefig(figure_dir / f"{stem}.pdf", bbox_inches="tight")
     pdf.savefig(fig)
     plt.close(fig)
 
 
 def run_paired_asymmetry(args):
-    """Run only the paired-sensor PDF; do not generate existing reports."""
+    """Run the paired-sensor report and export its figures."""
     import run_stim_laterality_tfr as parent
 
     root = parent.resolve_project_root(args.platform, args.project_root)
@@ -214,6 +219,8 @@ def run_paired_asymmetry(args):
         group / "EEG_posterior_channels_stim_laterality"
     )
     out.mkdir(parents=True, exist_ok=True)
+    figure_dir = out / "paired_sensor_asymmetry_figures"
+    figure_dir.mkdir(parents=True, exist_ok=True)
 
     peak_path = parent.locate_peaks_csv(root, args.peaks_csv)
     peaks = parent.load_alpha_peaks(peak_path)
@@ -322,6 +329,7 @@ def run_paired_asymmetry(args):
             plot_pair(
                 pdf, pair, membership[pair], data, times, freqs,
                 results[str(pair)], np.stack(alpha_aligned[pair]),
+                figure_dir,
             )
         fig, ax = plt.subplots(figsize=(11.7, 8.3))
         ax.axis("off")
@@ -357,3 +365,4 @@ def run_paired_asymmetry(args):
         encoding="utf-8",
     )
     print(f"Saved paired asymmetry PDF: {path}")
+    print(f"Saved standalone PNG/PDF figures: {figure_dir}")
