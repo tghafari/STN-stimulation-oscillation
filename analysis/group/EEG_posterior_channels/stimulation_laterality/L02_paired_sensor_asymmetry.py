@@ -196,16 +196,10 @@ def plot_pair(pdf, pair, subjects, maps, times, freqs, stats, aligned_alpha,
     pdf.savefig(fig)
     plt.close(fig)
 
-
 def run_paired_asymmetry(args):
-<<<<<<< HEAD:analysis/group/EEG_posterior_channels/stimulation_laterality/paired_sensor_asymmetry.py
     """Run the paired-sensor report and export its figures."""
-    import run_stim_laterality_tfr as parent
-=======
-    """Run only the paired-sensor PDF; do not generate existing reports."""
-    import analysis.group.EEG_posterior_channels.stimulation_laterality.L01_run_stim_laterality_tfr as parent
->>>>>>> a0e1db8 (reorganised):analysis/group/EEG_posterior_channels/stimulation_laterality/L02_paired_sensor_asymmetry.py
 
+    import analysis.group.EEG_posterior_channels.stimulation_laterality.L01_run_stim_laterality_tfr as parent
     root = parent.resolve_project_root(args.platform, args.project_root)
     group = root / "derivatives" / "reports" / "group"
     trial_path = args.trial_csv or (
