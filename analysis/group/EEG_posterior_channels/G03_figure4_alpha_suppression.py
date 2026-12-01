@@ -32,8 +32,8 @@ The test does not adjust for DBS block order, carryover or other
 period-level confounding; interpret causal claims accordingly.
 
 Run from the repository root:
-    python analysis/group/EEG_posterior_channels/G03_figure4_alpha_suppression.py \\
-        --subjects 101 102 103 105 106 107 108 112 113 114 115 116 118 120 121 123 \\
+    python analysis/group/EEG_posterior_channels/G03_figure4_alpha_suppression.py \
+        --subjects 101 102 103 105 106 107 108 112 113 114 115 116 118 120 121 123 \
         --platform mac
 ===================================================================
 """
@@ -240,45 +240,22 @@ def bootstrap_ci(differences, iterations, seed):
     return np.percentile(means, [2.5, 97.5])
 
 
-# Shared manuscript palette: condition and effect direction are distinct.
-OFF_COLOR = "#315D78"       # muted slate blue
-ON_COLOR = "#A65B76"        # dusty rose
-DECREASE_COLOR = "#398579"  # muted teal
-INCREASE_COLOR = "#B47745"  # warm copper
-NEUTRAL = "#9BA1A6"
-INK = "#30363D"
-
-
-def style_panel(ax):
-    """Apply consistent, restrained manuscript styling to every panel."""
-    ax.figure.patch.set_facecolor("white")
-    ax.set_facecolor("white")
-    ax.spines[["top", "right"]].set_visible(False)
-    for side in ("left", "bottom"):
-        ax.spines[side].set_color(INK)
-        ax.spines[side].set_linewidth(0.8)
-    ax.tick_params(colors=INK, labelsize=10, width=0.8)
-    ax.xaxis.label.set_color(INK)
-    ax.yaxis.label.set_color(INK)
-    ax.title.set_color(INK)
-
-
 def panel_a(times, off, on):
     """Group mean +/- between-participant SEM, never trial SEM."""
     fig, ax = plt.subplots(figsize=(9, 5.4), constrained_layout=True)
     for values, color, label in (
-        (off, OFF_COLOR, "STN stimulation OFF"),
-        (on, ON_COLOR, "STN stimulation ON"),
+        (off, "tab:blue", "STN stimulation OFF"),
+        (on, "tab:orange", "STN stimulation ON"),
     ):
         mean = values.mean(axis=0)
         sem = values.std(axis=0, ddof=1) / np.sqrt(len(values))
         ax.plot(times, mean, color=color, linewidth=2, label=label)
         ax.fill_between(
-            times, mean - sem, mean + sem, color=color, alpha=0.18
+            times, mean - sem, mean + sem, color=color, alpha=0.22
         )
-    ax.axvline(0, color=INK, linestyle="--", linewidth=1)
-    ax.axvline(1.2, color=NEUTRAL, linestyle="--", linewidth=1)
-    ax.axhline(0, color=NEUTRAL, linewidth=0.7)
+    ax.axvline(0, color="black", linestyle="--", linewidth=1)
+    ax.axvline(1.2, color="gray", linestyle="--", linewidth=1)
+    ax.axhline(0, color="gray", linewidth=0.7)
     ax.set(
         title=f"A | Posterior alpha (n={len(off)} participants)",
         xlabel="Time relative to cue onset (s)",
@@ -286,80 +263,49 @@ def panel_a(times, off, on):
         xlim=PLOT_WINDOW,
     )
     ax.legend(frameon=False)
-    style_panel(ax)
     return fig
 
 
-def bootstrap_median_ci(values, iterations, seed):
-    """Participant-bootstrap 95% percentile CI for a descriptive median."""
-    values = np.asarray(values, dtype=float)
-    rng = np.random.default_rng(seed)
-    indices = rng.integers(
-        0, len(values), size=(iterations, len(values))
-    )
-    medians = np.median(values[indices], axis=1)
-    return np.percentile(medians, [2.5, 97.5])
+def panel_b(frame):
+    """Plot each participant's paired ON and OFF alpha modulation."""
+    fig, ax = plt.subplots(figsize=(8.5, 6), constrained_layout=True)
 
-
-def panel_b(frame, bootstraps, seed):
-    """Paired slope plot with direction-coded lines and median CIs."""
-    from matplotlib.lines import Line2D
-
-    fig, ax = plt.subplots(figsize=(5.2, 6.0), constrained_layout=True)
-    off = frame.off_percent.to_numpy(dtype=float)
-    on = frame.on_percent.to_numpy(dtype=float)
-    off_color, on_color = OFF_COLOR, ON_COLOR
-    decrease, increase, unchanged = DECREASE_COLOR, INCREASE_COLOR, NEUTRAL
-
-    for before, after in zip(off, on):
-        color = decrease if after < before else (
-            increase if after > before else unchanged
-        )
+    for row in frame.itertuples(index=False):
         ax.plot(
-            [0, 1], [before, after], color=color,
-            alpha=0.65, linewidth=0.9, zorder=2,
+            [0, 1],
+            [row.off_percent, row.on_percent],
+            color="0.65",
+            alpha=0.7,
+            linewidth=1.1,
+            zorder=1,
         )
 
-    ax.scatter(np.zeros(len(off)), off, color=off_color, s=23, zorder=3)
-    ax.scatter(np.ones(len(on)), on, color=on_color, s=23, zorder=3)
-
-    medians = [float(np.median(values)) for values in (off, on)]
-    ax.plot([0, 1], medians, color=INK, linewidth=1.8, zorder=5)
-    for position, values in enumerate((off, on)):
-        median = medians[position]
-        low, high = bootstrap_median_ci(values, bootstraps, seed + position)
-        ax.errorbar(
-            position, median,
-            yerr=[[median - low], [high - median]],
-            fmt="D", color=INK, markersize=6,
-            elinewidth=1.6, capsize=4, zorder=6,
-        )
-
-    handles = [
-        Line2D([], [], marker="o", linestyle="none", color=off_color,
-               label="OFF", markersize=4),
-        Line2D([], [], marker="o", linestyle="none", color=on_color,
-               label="ON", markersize=4),
-        Line2D([], [], color=INK, marker="D",
-               label="Median (95% CI)", markersize=4),
-        Line2D([], [], color=decrease, label="Decrease"),
-        Line2D([], [], color=increase, label="Increase"),
-        Line2D([], [], color=unchanged, label="No change"),
-    ]
-    ax.legend(
-        handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.02),
-        ncol=3, frameon=False, fontsize=8, columnspacing=1.0,
+    ax.scatter(
+        np.zeros(len(frame)),
+        frame.off_percent,
+        color="tab:blue",
+        s=38,
+        label="Stimulation OFF",
+        zorder=3,
     )
-    ax.axhline(0, color=NEUTRAL, linestyle=":", linewidth=0.8, zorder=0)
+    ax.scatter(
+        np.ones(len(frame)),
+        frame.on_percent,
+        color="tab:orange",
+        s=38,
+        label="Stimulation ON",
+        zorder=3,
+    )
+
+    ax.axhline(0, color="0.7", linestyle=":", linewidth=0.8)
     ax.set(
-        xticks=[0, 1], xticklabels=["Stimulation OFF", "Stimulation ON"],
-        xlim=(-0.16, 1.16),
-        ylabel="Alpha power change from baseline (%)",
+        xticks=[0, 1],
+        xticklabels=["Stimulation OFF", "Stimulation ON"],
+        ylabel="Baseline-relative alpha change (%)",
+        title=f"B | Paired alpha modulation (n={len(frame)})",
+        xlim=(-0.35, 1.35),
     )
     ax.spines[["top", "right"]].set_visible(False)
-    ax.tick_params(labelsize=10)
-    ax.margins(y=0.08)
-    style_panel(ax)
     return fig
 
 
@@ -404,7 +350,7 @@ def wilcoxon_results(differences):
 def panel_c(frame, wilcoxon):
     """Show each signed participant effect and the Wilcoxon results.
 
-    The charcoal vertical line indicates the sample median paired difference.
+    The red vertical line indicates the sample median paired difference.
     No confidence interval for the median is implied.
     """
     ordered = frame.sort_values("difference_pp")
@@ -414,16 +360,13 @@ def panel_c(frame, wilcoxon):
     )
     y = np.arange(len(ordered))
     effects = ordered.difference_pp.to_numpy()
-    colors = np.where(
-        effects < 0, DECREASE_COLOR,
-        np.where(effects > 0, INCREASE_COLOR, NEUTRAL),
-    )
+    colors = np.where(effects < 0, "tab:blue", "tab:orange")
 
     ax.scatter(effects, y, c=colors, s=45, zorder=3)
     ax.axvline(0, color="black", linestyle="--", linewidth=1)
     ax.axvline(
         wilcoxon["median"],
-        color=INK,
+        color="tab:red",
         linewidth=2,
         label=f"Median ON - OFF: {wilcoxon['median']:+.2f} pp",
     )
@@ -434,12 +377,11 @@ def panel_c(frame, wilcoxon):
         title=(
             "C | Individual alpha differences\n"
             f"Wilcoxon signed-rank: W = {wilcoxon['statistic']:.3g}, "
-            f"two-sided p = {np.floor(wilcoxon['p'] * 1000) / 1000:.3f}"
+            f"two-sided p = {wilcoxon['p']:.4g}"
         ),
     )
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(loc="best", frameon=False)
-    style_panel(ax)
     return fig
 
 
@@ -546,12 +488,8 @@ def main():
         "Selected frequencies and channels are then averaged per participant.",
         "Panel A: equal-weight group mean of participant alpha curves, "
         "with SEM = SD across participants / sqrt(n), from -0.3 to 1.3 s.",
-        f"Panel B: paired slope plot of participant condition means from "
-        f"{args.attention[0]:g} to {args.attention[1]:g} s. "
-        "Black diamonds are the descriptive median in each condition; "
-        "error bars show separate 95% participant-bootstrap percentile "
-        "CIs for those condition medians. Wilcoxon does NOT test "
-        "the two marginal condition medians: it ranks paired differences.",
+        f"Panel B: paired participant condition means from "
+        f"{args.attention[0]:g} to {args.attention[1]:g} s.",
         "Panel C: participant ON-minus-OFF effects in percentage points, "
         "with the sample median and two-sided Wilcoxon signed-rank W/p. "
         "The test ranks absolute nonzero paired differences; a location "
@@ -601,10 +539,6 @@ def main():
         "Paired ON-minus-OFF participant differences were assessed "
         "using a two-sided Wilcoxon signed-rank test. The sample "
         "median paired difference was reported descriptively. "
-        "In the paired slope plot, black diamonds indicate the median "
-        "of each condition and error bars indicate 95% participant-"
-        "bootstrap CIs; these are descriptive and are not the "
-        "Wilcoxon test statistic. "
         "As a secondary mean-based sensitivity analysis, a "
         "two-sided participant sign-flip permutation test was "
         "performed and a 95% percentile bootstrap confidence interval "
@@ -615,7 +549,7 @@ def main():
         f"ON-minus-OFF alpha difference was "
         f"{wilcoxon['median']:+.2f} percentage points "
         f"(Wilcoxon signed-rank W = {wilcoxon['statistic']:.3g}, "
-        f"two-sided p = {np.floor(wilcoxon['p'] * 1000) / 1000:.3f}). "
+        f"two-sided p = {wilcoxon['p']:.4g}). "
         f"The mean difference was {mean:+.2f} percentage points "
         f"(95% participant-bootstrap CI {ci[0]:.2f} to {ci[1]:.2f}; "
         f"two-sided sign-flip p = {p:.4g}). "
@@ -650,7 +584,7 @@ def main():
 
     figures = (
         ("Figure4A_alpha_timecourse", panel_a(times, off, on)),
-        ("Figure4B_paired_alpha", panel_b(frame, args.bootstraps, args.seed)),
+        ("Figure4B_paired_alpha", panel_b(frame)),
         ("Figure4C_effect_size", panel_c(frame, wilcoxon)),
     )
     with PdfPages(output / "Figure4_alpha_suppression_report.pdf") as pdf:
