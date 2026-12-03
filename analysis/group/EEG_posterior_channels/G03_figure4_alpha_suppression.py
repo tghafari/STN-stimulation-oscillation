@@ -12,7 +12,7 @@ Steps
 4. Independently baseline-normalise each condition (-0.3 to -0.1 s).
 5. Average each participant's selected alpha frequencies and good ROI sensors.
 6. Plot group mean +/- SEM across PARTICIPANTS from -0.3 to 1.3 s.
-7. Plot paired participant ON/OFF values with mean and SEM in the selected attention window.
+7. Plot paired participant ON/OFF values in the selected attention window.
 8. Quantify participant ON-OFF differences with a two-sided Wilcoxon
    signed-rank test; also report the median paired difference.
    Retain mean difference, bootstrap CI and sign-flip p as secondary checks.
@@ -299,12 +299,6 @@ def panel_b(frame):
         zorder=3,
     )
 
-    for x, values in enumerate((frame.off_percent, frame.on_percent)):
-        ax.errorbar(x, values.mean(), yerr=stats.sem(values), fmt="D",
-                    color="black", markerfacecolor="white", markersize=7,
-                    capsize=6, elinewidth=2, zorder=5,
-                    label="Mean +/- SEM" if x == 0 else None)
-    ax.legend(handles=[ax.containers[-2]], labels=["Mean +/- SEM"], frameon=False)
     ax.axhline(0, color="0.7", linestyle=":", linewidth=0.8)
     ax.set(
         xticks=[0, 1],
@@ -496,7 +490,7 @@ def main():
         "Selected frequencies and channels are then averaged per participant.",
         "Supplementary time course: equal-weight group mean of participant alpha curves, "
         "with SEM = SD across participants / sqrt(n), from -0.3 to 1.3 s.",
-        f"Panel A: paired participant condition means with group mean +/- between-participant SEM from "
+        f"Panel A: paired participant condition means from "
         f"{args.attention[0]:g} to {args.attention[1]:g} s.",
         "Panel B: participant ON-minus-OFF effects in percentage points, "
         "with the sample median and two-sided Wilcoxon signed-rank W/p. "
