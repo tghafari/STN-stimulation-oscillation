@@ -4,6 +4,11 @@ All subject comparisons use good, homologous channels from the same
 participant and the same ON/OFF epochs. Baseline-correct each condition
 before subtraction. Report two-sided one-sample spatiotemporal-free
 (time-frequency) cluster permutations and three paired alpha tests.
+run:
+    python -m analysis.group.EEG_posterior_channels.stimulation_laterality.L01_run_stim_laterality_tfr \
+    --subjects 101 102 103 105 106 107 108 112 113 114 115 116 118 120 121 123 \
+    --platform mac \
+    --paired-asymmetry-only
 """
 from __future__ import annotations
 
