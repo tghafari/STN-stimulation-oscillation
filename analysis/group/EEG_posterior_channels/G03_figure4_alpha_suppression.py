@@ -341,7 +341,7 @@ def wilcoxon_results(differences):
     )
     return {
         "statistic": float(result.statistic),
-        "p": f"{float(result.pvalue):.2f}",
+        "p": float(result.pvalue),
         "median": float(np.median(differences)),
         "n_zero": n_zero,
         "n_negative": int(np.count_nonzero(differences < 0)),
