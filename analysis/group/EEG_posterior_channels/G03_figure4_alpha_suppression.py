@@ -379,7 +379,7 @@ def panel_c(frame, wilcoxon):
         title=(
             "B | Individual alpha differences\n"
             f"Wilcoxon signed-rank: W = {wilcoxon['statistic']:.3g}, "
-            f"two-sided p = {wilcoxon['p']:.4g}"
+            f"two-sided p = {wilcoxon['p']:.2f}"
         ),
     )
     ax.spines[["top", "right"]].set_visible(False)
