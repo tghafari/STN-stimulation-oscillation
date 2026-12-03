@@ -12,15 +12,15 @@ Steps
 4. Independently baseline-normalise each condition (-0.3 to -0.1 s).
 5. Average each participant's selected alpha frequencies and good ROI sensors.
 6. Plot group mean +/- SEM across PARTICIPANTS from -0.3 to 1.3 s.
-7. Plot paired participant ON/OFF values in the 0.3-0.8 s attention window.
+7. Plot paired participant ON/OFF values with mean and SEM in the selected attention window.
 8. Quantify participant ON-OFF differences with a two-sided Wilcoxon
    signed-rank test; also report the median paired difference.
    Retain mean difference, bootstrap CI and sign-flip p as secondary checks.
-9. Save one combined PDF containing methods, all three figures, full
+9. Save one combined PDF containing methods, both manuscript panels and supplementary time course, full
    participant results, statistical summary and manuscript-ready text.
-   Save standalone PNG/PDF copies of the three figure panels only.
+   Save standalone PNG/PDF copies of the two manuscript panels and supplementary time course.
 
-Default alpha: each participant's OFF-derived peak +/- 1 Hz, loaded
+Default alpha: each participant's OFF-derived peak +/- 2 Hz, loaded
 from G02's individual_alpha_peaks.csv. Optional --band fixed uses 10-12 Hz.
 The primary estimand is ON minus OFF in percentage POINTS of change from
 each condition's own baseline, not an absolute-power difference.
@@ -65,6 +65,8 @@ ROI8 = ("PO3", "POz", "PO4", "O1", "Oz", "O2", "PO7", "PO8")
 FREQS = np.arange(2.0, 32.0, 0.5)
 BASELINE = (-0.3, -0.1)
 PLOT_WINDOW = (-0.3, 1.3)
+OFF_COLOR = "#526579"
+ON_COLOR = "#007C83"
 
 
 def arguments():
@@ -244,8 +246,8 @@ def panel_a(times, off, on):
     """Group mean +/- between-participant SEM, never trial SEM."""
     fig, ax = plt.subplots(figsize=(9, 5.4), constrained_layout=True)
     for values, color, label in (
-        (off, "tab:blue", "STN stimulation OFF"),
-        (on, "tab:orange", "STN stimulation ON"),
+        (off, OFF_COLOR, "STN stimulation OFF"),
+        (on, ON_COLOR, "STN stimulation ON"),
     ):
         mean = values.mean(axis=0)
         sem = values.std(axis=0, ddof=1) / np.sqrt(len(values))
@@ -257,7 +259,7 @@ def panel_a(times, off, on):
     ax.axvline(1.2, color="gray", linestyle="--", linewidth=1)
     ax.axhline(0, color="gray", linewidth=0.7)
     ax.set(
-        title=f"A | Posterior alpha (n={len(off)} participants)",
+        title=f"Supplementary | Posterior alpha (n={len(off)} participants)",
         xlabel="Time relative to cue onset (s)",
         ylabel="Power change from condition baseline (%)",
         xlim=PLOT_WINDOW,
@@ -283,7 +285,7 @@ def panel_b(frame):
     ax.scatter(
         np.zeros(len(frame)),
         frame.off_percent,
-        color="tab:blue",
+        color=OFF_COLOR,
         s=38,
         label="Stimulation OFF",
         zorder=3,
@@ -291,18 +293,24 @@ def panel_b(frame):
     ax.scatter(
         np.ones(len(frame)),
         frame.on_percent,
-        color="tab:orange",
+        color=ON_COLOR,
         s=38,
         label="Stimulation ON",
         zorder=3,
     )
 
+    for x, values in enumerate((frame.off_percent, frame.on_percent)):
+        ax.errorbar(x, values.mean(), yerr=stats.sem(values), fmt="D",
+                    color="black", markerfacecolor="white", markersize=7,
+                    capsize=6, elinewidth=2, zorder=5,
+                    label="Mean +/- SEM" if x == 0 else None)
+    ax.legend(handles=[ax.containers[-2]], labels=["Mean +/- SEM"], frameon=False)
     ax.axhline(0, color="0.7", linestyle=":", linewidth=0.8)
     ax.set(
         xticks=[0, 1],
         xticklabels=["Stimulation OFF", "Stimulation ON"],
         ylabel="Baseline-relative alpha change (%)",
-        title=f"B | Paired alpha modulation (n={len(frame)})",
+        title=f"A | Paired alpha modulation (n={len(frame)})",
         xlim=(-0.35, 1.35),
     )
     ax.spines[["top", "right"]].set_visible(False)
@@ -360,13 +368,13 @@ def panel_c(frame, wilcoxon):
     )
     y = np.arange(len(ordered))
     effects = ordered.difference_pp.to_numpy()
-    colors = np.where(effects < 0, "tab:blue", "tab:orange")
+    colors = np.where(effects < 0, ON_COLOR, OFF_COLOR)
 
     ax.scatter(effects, y, c=colors, s=45, zorder=3)
     ax.axvline(0, color="black", linestyle="--", linewidth=1)
     ax.axvline(
         wilcoxon["median"],
-        color="tab:red",
+        color="#30363D",
         linewidth=2,
         label=f"Median ON - OFF: {wilcoxon['median']:+.2f} pp",
     )
@@ -375,7 +383,7 @@ def panel_c(frame, wilcoxon):
         yticklabels=["sub-" + s for s in ordered.subject],
         xlabel="Stimulation ON - OFF (percentage points)",
         title=(
-            "C | Individual alpha differences\n"
+            "B | Individual alpha differences\n"
             f"Wilcoxon signed-rank: W = {wilcoxon['statistic']:.3g}, "
             f"two-sided p = {wilcoxon['p']:.4g}"
         ),
@@ -486,11 +494,11 @@ def main():
         "For each sensor/frequency and condition, power is expressed as "
         "100 * (P / mean baseline P - 1), baseline -0.3 to -0.1 s. "
         "Selected frequencies and channels are then averaged per participant.",
-        "Panel A: equal-weight group mean of participant alpha curves, "
+        "Supplementary time course: equal-weight group mean of participant alpha curves, "
         "with SEM = SD across participants / sqrt(n), from -0.3 to 1.3 s.",
-        f"Panel B: paired participant condition means from "
+        f"Panel A: paired participant condition means with group mean +/- between-participant SEM from "
         f"{args.attention[0]:g} to {args.attention[1]:g} s.",
-        "Panel C: participant ON-minus-OFF effects in percentage points, "
+        "Panel B: participant ON-minus-OFF effects in percentage points, "
         "with the sample median and two-sided Wilcoxon signed-rank W/p. "
         "The test ranks absolute nonzero paired differences; a location "
         "interpretation assumes a reasonably symmetric difference distribution.",
@@ -505,6 +513,8 @@ def main():
         "This analysis does not test absolute (unbaselined) alpha power.",
     ]
     results = [
+        f"OFF mean +/- SEM: {frame.off_percent.mean():.3f} +/- {stats.sem(frame.off_percent):.3f} %.",
+        f"ON mean +/- SEM: {frame.on_percent.mean():.3f} +/- {stats.sem(frame.on_percent):.3f} %.",
         f"Wilcoxon signed-rank W = {wilcoxon['statistic']:.4g}; "
         f"two-sided p = {wilcoxon['p']:.5g}.",
         f"Median paired ON-OFF difference = {wilcoxon['median']:+.3f} pp.",
@@ -583,16 +593,16 @@ def main():
         participant_details.append(f"sub-{row.subject}: {row.channels}")
 
     figures = (
-        ("Figure4A_alpha_timecourse", panel_a(times, off, on)),
-        ("Figure4B_paired_alpha", panel_b(frame)),
-        ("Figure4C_effect_size", panel_c(frame, wilcoxon)),
+        ("Figure4A_paired_alpha", panel_b(frame)),
+        ("Figure4B_effect_size", panel_c(frame, wilcoxon)),
+        ("Figure4_supplementary_alpha_timecourse", panel_a(times, off, on)),
     )
     with PdfPages(output / "Figure4_alpha_suppression_report.pdf") as pdf:
         for page in text_page("Figure 4 | Analysis methods", methods):
             pdf.savefig(page)
             plt.close(page)
         for name, fig in figures:
-            fig.savefig(figure_dir / f"{name}.png", dpi=300)
+            fig.savefig(figure_dir / f"{name}.png", dpi=600)
             fig.savefig(figure_dir / f"{name}.pdf")
             pdf.savefig(fig)
             plt.close(fig)
