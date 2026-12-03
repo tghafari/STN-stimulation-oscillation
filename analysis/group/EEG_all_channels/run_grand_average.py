@@ -88,39 +88,7 @@ def _topo_cells(chs, info, nrows=9, ncols=9):
 
 
 def tfr_scalp_topo(data, info, title, v):
-    out = _topo_cells(list(data), info)
-    chs, cells, nr, nc = out
-    fig, axs = plt.subplots(nr, nc, figsize=(21, 19))
-    [ax.axis("off") for ax in axs.ravel()]
-    for ch in chs:
-        ax = axs[cells[ch]]
-        ax.axis("on")
-        arr, t = data[ch]
-        ax.imshow(
-            arr,
-            origin="lower",
-            aspect="auto",
-            extent=[t[0], t[-1], pipeline.FREQS[0], pipeline.FREQS[-1]],
-            cmap="RdBu_r",
-            vmin=v[0] if v else None,
-            vmax=v[1] if v else None,
-        )
-        ax.axvline(0, color="k", ls="--", lw=0.4)
-        ax.set_title(ch, fontsize=8)
-        ax.tick_params(labelsize=5, length=2)
-    fig.subplots_adjust(
-        left=0.04, right=0.88, bottom=0.045, top=0.93, wspace=0.32, hspace=0.38
-    )
-    fig.suptitle(title)
-    if v:
-        from matplotlib.cm import ScalarMappable
-        from matplotlib.colors import Normalize
-
-        cax = fig.add_axes([0.915, 0.20, 0.017, 0.60])
-        sm = ScalarMappable(norm=Normalize(*v), cmap="RdBu_r")
-        sm.set_array([])
-        fig.colorbar(sm, cax=cax, label="Value")
-    return fig
+    return pipeline.cap_tfr(data, None, pipeline.FREQS, title, v)
 
 
 def scalp_capture(data, info, title, v):
