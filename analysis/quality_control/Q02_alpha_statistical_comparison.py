@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""QC02: Compare five statistical approaches to posterior alpha modulation.
+"""QC02: Compare six statistical approaches to posterior alpha modulation.
 
 Steps
 -----
@@ -10,7 +10,7 @@ Steps
 4. Compute multitaper power per trial, 0.5-Hz frequency resolution.
 5. Normalize each condition to its OWN -0.3 to -0.1 s baseline.
 6. Average alpha from 0.1 to 0.7 s and retained ROI8 sensors.
-7. Test paired participant ON-OFF differences using paired t-test,
+7. Test paired participant ON-OFF differences using two-sided and one-sided paired t-tests,
    exact/Monte Carlo two-sided sign flips, Wilcoxon and exact sign test.
 8. For block-aware modelling, match cleaned trials to VERIFIED
    stimulation periods using B03 trial_alpha.csv, then fit a
@@ -22,7 +22,7 @@ Steps
 
 IMPORTANT
 ---------
-All tests are two-sided. Multiple tests on the same dataset are
+All tests are two-sided except the additional paired t-test (ON < OFF). Multiple tests on the same dataset are
 sensitivity analyses, not independent confirmations. Do not select
 the smallest p-value as the primary result.
 
@@ -234,9 +234,10 @@ def sign_flip(differences, permutations, seed):
 
 
 def paired_tests(frame, args):
-    """Compute all four paired two-sided tests on the SAME subject effects."""
+    """Compute paired tests on the SAME subject effects, including ON < OFF."""
     differences = frame.difference.to_numpy(dtype=float)
     t = stats.ttest_rel(frame["on"], frame["off"], alternative="two-sided")
+    t_less = stats.ttest_rel(frame["on"], frame["off"], alternative="less")
     perm_p, perm_type = sign_flip(
         differences, args.permutations, args.seed
     )
@@ -262,6 +263,8 @@ def paired_tests(frame, args):
     results = [
         ("Paired t-test", float(t.statistic), float(t.pvalue),
          "t statistic; mean difference assumes approximately normal subject differences"),
+        ("Paired t-test (one-sided: ON < OFF)", float(t_less.statistic), float(t_less.pvalue),
+         "Directional alternative: mean ON-OFF < 0; exploratory unless prespecified"),
         ("Two-sided sign-flip", float(differences.mean()), float(perm_p),
          f"mean signed difference; {perm_type}; null sign symmetry"),
         ("Wilcoxon signed-rank", w_stat, w_p,
@@ -461,6 +464,9 @@ def main():
         "Each subject receives equal weight in paired tests.",
         "Paired t-test: two-sided test of mean subject difference; "
         "normality of differences relevant for small-sample inference.",
+        "Additional one-sided paired t-test: alternative mean ON-OFF < 0 "
+        "(lower baseline-relative alpha during ON). Same paired participants; "
+        "directional inference is exploratory unless specified before inspecting data.",
         "Sign-flip: two-sided test of mean subject difference; exact "
         "enumeration for <=16 participants and seeded Monte Carlo "
         "otherwise; assumes sign-symmetric null distribution.",
@@ -517,8 +523,9 @@ def main():
             "(diagnostic only; does not validate a test by itself).",
         ]
         for name, statistic, p, note in paired:
+            sidedness = "one-sided" if "one-sided" in name else "two-sided"
             results.append(
-                f"{name}: statistic={statistic:.5g}; two-sided p={p:.5g}. "
+                f"{name}: statistic={statistic:.5g}; {sidedness} p={p:.5g}. "
                 + note
             )
         if block_model is None:
@@ -587,7 +594,9 @@ def main():
             "and averaged over 0.1-0.7 s after cue onset. "
             "Participant ON-OFF differences were compared using "
             "two-sided paired t, sign-flip permutation, Wilcoxon "
-            "signed-rank, and exact sign tests as sensitivity analyses. "
+             "signed-rank, and exact sign tests as sensitivity analyses. "
+            "An additional one-sided paired t-test assessed whether ON was lower "
+            "than OFF (exploratory unless prespecified). "
             "A supplementary random-intercept mixed model used verified "
             "period means and adjusted for linear chronological period.",
             "RESULTS - draft; do not select a test by its p-value: "
