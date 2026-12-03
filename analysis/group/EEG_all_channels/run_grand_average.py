@@ -1,5 +1,7 @@
 #!/usr/bin/env python
-"""run_grand_average.py: group analysis overview
+"""
+====================================================
+run_grand_average.py: group analysis overview
 
 Import the G01 grand-average pipeline and add compact scalp-layout
 and posterior-channel plots without changing numerical contrasts.
@@ -13,6 +15,12 @@ Prepare subject inputs by running the posterior-channel subject pipeline first,
 then the all-channel pipeline when analysing the full montage.
 See this group's README for prerequisites, commands and output locations.
 This runner adds figures to G01 rather than computing a separate analysis.
+
+run:
+    python analysis/group/EEG_all_channels/run_grand_average.py \
+  --subjects 101 102 103 105 106 107 108 112 113 114 115 116 118 120 121 123
+
+====================================================
 """
 
 import matplotlib.pyplot as plt
