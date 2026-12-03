@@ -44,6 +44,7 @@ import argparse
 import sys
 import textwrap
 from pathlib import Path
+import math
 
 import matplotlib
 matplotlib.use("Agg")
@@ -379,7 +380,7 @@ def panel_c(frame, wilcoxon):
         title=(
             "B | Individual alpha differences\n"
             f"Wilcoxon signed-rank: W = {wilcoxon['statistic']:.3g}, "
-            f"two-sided p = {wilcoxon['p']:.3f}"
+            f"two-sided p = {math.trunc(wilcoxon['p'] * 1000) / 1000:.3f}"
         ),
     )
     ax.spines[["top", "right"]].set_visible(False)
