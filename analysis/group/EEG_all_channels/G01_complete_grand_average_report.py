@@ -46,6 +46,7 @@ for p in (ANALYSIS_DIR / "subject" / "EEG_all_channels", ANALYSIS_DIR / "utils")
         sys.path.insert(0, str(p))
 from pipeline_config import CONDITIONS, resolve_project_root, stage_path
 from pdf_report import ParticipantPDF
+from easycap_report_layout import cap_positions, cap_tfr
 
 ROI3 = ("PO3", "POz", "PO4")
 ROI8 = ("PO3", "POz", "PO4", "O1", "Oz", "O2", "PO7", "PO8")
@@ -146,60 +147,7 @@ def roi(d, chs):
 
 
 def scalp(data, info, title, v):
-    pos = info.get_montage().get_positions()["ch_pos"]
-    chs = list(data)
-    xy = {c: np.asarray(pos[c])[:2] for c in chs}
-    xs = np.array([xy[c][0] for c in chs])
-    ys = np.array([xy[c][1] for c in chs])
-    nr = 11
-    nc = 11
-    free = {(r, c) for r in range(nr) for c in range(nc)}
-    cells = {}
-    xmin, xmax = xs.min(), xs.max()
-    ymin, ymax = ys.min(), ys.max()
-    targets = {
-        c: (
-            (ymax - xy[c][1]) / max(ymax - ymin, 1e-12) * (nr - 1),
-            (xy[c][0] - xmin) / max(xmax - xmin, 1e-12) * (nc - 1),
-        )
-        for c in chs
-    }
-    for ch in sorted(chs, key=lambda c: targets[c]):
-        tr, tc = targets[ch]
-        cell = min(free, key=lambda q: (q[0] - tr) ** 2 + (q[1] - tc) ** 2)
-        cells[ch] = cell
-        free.remove(cell)
-    fig, axs = plt.subplots(nr, nc, figsize=(25, 23))
-    [a.axis("off") for a in axs.ravel()]
-    for ch in chs:
-        ax = axs[cells[ch]]
-        ax.axis("on")
-        a, t = data[ch]
-        ax.imshow(
-            a,
-            origin="lower",
-            aspect="auto",
-            extent=[t[0], t[-1], FREQS[0], FREQS[-1]],
-            cmap="RdBu_r",
-            vmin=v[0] if v else None,
-            vmax=v[1] if v else None,
-        )
-        ax.axvline(0, color="k", ls="--", lw=0.4)
-        ax.set_title(ch, fontsize=8)
-        ax.tick_params(labelsize=5)
-    fig.subplots_adjust(
-        left=0.025, right=0.89, bottom=0.03, top=0.94, wspace=0.55, hspace=0.65
-    )
-    fig.suptitle(title)
-    if v:
-        from matplotlib.cm import ScalarMappable
-        from matplotlib.colors import Normalize
-
-        cax = fig.add_axes([0.925, 0.2, 0.015, 0.6])
-        sm = ScalarMappable(norm=Normalize(*v), cmap="RdBu_r")
-        sm.set_array([])
-        fig.colorbar(sm, cax=cax, label="Value")
-    return fig
+    return cap_tfr(data, None, FREQS, title, v)
 
 
 def roi_fig(a, t, title, v):
@@ -340,104 +288,7 @@ def align_tfr_to_individual_peak(data, frequencies, peak_hz):
 
 
 def peak_aligned_scalp(data, info, times, title, vlim):
-    """Plot peak-aligned TFRs in a sensor layout with one panel per channel."""
-    montage = info.get_montage()
-    if montage is None:
-        raise RuntimeError(
-            "A montage is required for the peak-aligned scalp report."
-        )
-    positions = montage.get_positions()["ch_pos"]
-    channels = [ch for ch in data if ch in positions]
-    if not channels:
-        raise RuntimeError(
-            "No plotted channels have positions in the EEG montage."
-        )
-
-    xy = {ch: np.asarray(positions[ch])[:2] for ch in channels}
-    xs = np.array([xy[ch][0] for ch in channels])
-    ys = np.array([xy[ch][1] for ch in channels])
-    n_rows = 11
-    n_cols = 11
-    free_cells = {
-        (row, col)
-        for row in range(n_rows)
-        for col in range(n_cols)
-    }
-    x_min, x_max = xs.min(), xs.max()
-    y_min, y_max = ys.min(), ys.max()
-    targets = {
-        ch: (
-            (y_max - xy[ch][1]) / max(y_max - y_min, 1e-12) * (n_rows - 1),
-            (xy[ch][0] - x_min) / max(x_max - x_min, 1e-12) * (n_cols - 1),
-        )
-        for ch in channels
-    }
-
-    cells = {}
-    for channel in sorted(channels, key=lambda ch: targets[ch]):
-        target_row, target_col = targets[channel]
-        cell = min(
-            free_cells,
-            key=lambda position: (
-                (position[0] - target_row) ** 2
-                + (position[1] - target_col) ** 2
-            ),
-        )
-        cells[channel] = cell
-        free_cells.remove(cell)
-
-    fig, axes = plt.subplots(
-        n_rows,
-        n_cols,
-        figsize=(25, 23),
-    )
-    for axis in axes.ravel():
-        axis.axis("off")
-
-    image = None
-    for channel in channels:
-        axis = axes[cells[channel]]
-        axis.axis("on")
-        image = axis.imshow(
-            data[channel],
-            origin="lower",
-            aspect="auto",
-            extent=[
-                times[0],
-                times[-1],
-                RELATIVE_FREQS[0],
-                RELATIVE_FREQS[-1],
-            ],
-            cmap="RdBu_r",
-            vmin=vlim[0] if vlim else None,
-            vmax=vlim[1] if vlim else None,
-        )
-        axis.axhline(0, color="black", linestyle="--", linewidth=0.6)
-        axis.axvline(0, color="black", linestyle=":", linewidth=0.4)
-        axis.set_title(channel, fontsize=8)
-        axis.tick_params(labelsize=5, length=2)
-
-    fig.subplots_adjust(
-        left=0.025,
-        right=0.89,
-        bottom=0.04,
-        top=0.94,
-        wspace=0.55,
-        hspace=0.65,
-    )
-    fig.suptitle(title)
-    if image is not None:
-        from matplotlib.cm import ScalarMappable
-        from matplotlib.colors import Normalize
-
-        color_axis = fig.add_axes([0.925, 0.2, 0.015, 0.6])
-        scalar_map = ScalarMappable(
-            norm=Normalize(*vlim) if vlim else None,
-            cmap="RdBu_r",
-        )
-        scalar_map.set_array([])
-        fig.colorbar(scalar_map, cax=color_axis, label="Power / change")
-    return fig
+    return cap_tfr(data, times, RELATIVE_FREQS, title, vlim, aligned=True)
 
 
 def peak_aligned_roi_figure(data, times, title, vlim):
@@ -500,10 +351,6 @@ def peak_aligned_alpha_topomap(
     if not np.isclose(RELATIVE_FREQS[frequency_index], 0.0):
         raise RuntimeError("The relative-frequency grid does not include 0 Hz.")
 
-    positions = montage_info.get_montage()
-    if positions is None:
-        raise RuntimeError("A channel montage is required for topomaps.")
-
     panels = (
         ("no-stim", "No stimulation", "% baseline"),
         ("stim", "Stimulation", "% baseline"),
@@ -537,22 +384,18 @@ def peak_aligned_alpha_topomap(
 
     for axis, (key, title, unit) in zip(axes, panels):
         channel_values = values_by_condition[key]
-        channels = [ch for ch in montage_info.ch_names if ch in channel_values]
+        channels = list(channel_values)
         if len(channels) < 3:
-            raise RuntimeError(
-                f"At least three positioned channels are required for {key} topomap."
-            )
-        info = mne.pick_info(
-            montage_info.copy(),
-            mne.pick_channels(montage_info.ch_names, channels, ordered=True),
-        )
-        values = np.array([channel_values[ch] for ch in info.ch_names])
+            raise RuntimeError("At least three channels required for topomap.")
+        positions = cap_positions(channels)
+        values = np.array([channel_values[ch] for ch in channels])
         lim = limits["conditions"] if key in ("stim", "no-stim") else limits[key]
         if lim is None:
             lim = (-1.0, 1.0)
         image, _ = mne.viz.plot_topomap(
             values,
-            info,
+            positions,
+            sphere=(0., 0., 0., 1.),
             axes=axis,
             show=False,
             cmap="RdBu_r",
@@ -1074,6 +917,7 @@ def main():
         "second report are loaded from individual_alpha_peaks.csv."
     )
     report.add_text("Final analysis logic", logic, "Overview")
+    report.add_text("Scalp plotting geometry", "Fixed 2-D positions digitized from the supplied EasyCap schematic, not measured 3-D coordinates. Both TFR layouts and interpolated alpha topomaps use these positions. Missing channels leave empty positions; ERP layout is unchanged.", "Overview")
     # ERP ROI summaries retained; ERP baseline is independent of TFR contrasts.
     erp = {c: {} for c in CONDITIONS}
     for c in CONDITIONS:
@@ -1247,7 +1091,7 @@ def main():
             scalp(data, info, title, v),
             str(figs / f"TFR_{key}_scalp.png"),
             title + " scalp",
-            "Montage-informed unique-cell layout; panels cannot overlap; colorbar is outside the grid. "
+            "Fixed EasyCap schematic coordinates; non-overlapping panels; external colorbar. "
             + detail,
             "TFR - " + title,
         )
