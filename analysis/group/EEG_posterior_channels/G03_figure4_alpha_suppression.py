@@ -510,7 +510,7 @@ def main():
         f"OFF mean +/- SEM: {frame.off_percent.mean():.3f} +/- {stats.sem(frame.off_percent):.3f} %.",
         f"ON mean +/- SEM: {frame.on_percent.mean():.3f} +/- {stats.sem(frame.on_percent):.3f} %.",
         f"Wilcoxon signed-rank W = {wilcoxon['statistic']:.4g}; "
-        f"two-sided p = {wilcoxon['p']:.5g}.",
+        f"two-sided p = {wilcoxon['p']:.5f}.",
         f"Median paired ON-OFF difference = {wilcoxon['median']:+.3f} pp.",
         f"Negative differences: {wilcoxon['n_negative']}; "
         f"positive: {wilcoxon['n_positive']}; "
@@ -520,7 +520,7 @@ def main():
         "Secondary mean-based sensitivity analysis:",
         f"Mean paired ON-OFF difference: {mean:.3f} percentage points.",
         f"95% participant-bootstrap CI: [{ci[0]:.3f}, {ci[1]:.3f}] pp.",
-        f"Two-sided participant sign-flip p = {p:.5g} ({method}).",
+        f"Two-sided participant sign-flip p = {p:.5f} ({method}).",
         f"Participants with negative ON-OFF difference: "
         f"{int(np.sum(differences < 0))}/{len(differences)}.",
         "The signed effect measures relative cue-associated alpha "
@@ -553,10 +553,10 @@ def main():
         f"ON-minus-OFF alpha difference was "
         f"{wilcoxon['median']:+.2f} percentage points "
         f"(Wilcoxon signed-rank W = {wilcoxon['statistic']:.3g}, "
-        f"two-sided p = {wilcoxon['p']:.4g}). "
+        f"two-sided p = {wilcoxon['p']:.4f}). "
         f"The mean difference was {mean:+.2f} percentage points "
         f"(95% participant-bootstrap CI {ci[0]:.2f} to {ci[1]:.2f}; "
-        f"two-sided sign-flip p = {p:.4g}). "
+        f"two-sided sign-flip p = {p:.4f}). "
         "These values describe baseline-relative posterior alpha "
         "modulation during the selected cue-attention window. "
         "Do not interpret them as evidence of altered absolute "
