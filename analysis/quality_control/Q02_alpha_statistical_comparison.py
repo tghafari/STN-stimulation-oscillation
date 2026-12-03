@@ -411,6 +411,41 @@ def save_page(pdf, figure):
     plt.close(figure)
 
 
+def publication_figure(frame, t_ci):
+    """Paired participant means and unadjusted mean paired effect with 95% CI."""
+    with plt.rc_context({"font.size": 9, "axes.spines.top": False,
+                         "axes.spines.right": False, "pdf.fonttype": 42,
+                         "ps.fonttype": 42}):
+        fig, (ax, effect) = plt.subplots(1, 2, figsize=(7.2, 3.6),
+                                         layout="constrained")
+        off = frame["off"].to_numpy(dtype=float)
+        on = frame["on"].to_numpy(dtype=float)
+        d = frame["difference"].to_numpy(dtype=float)
+        for a, b in zip(off, on):
+            ax.plot([0, 1], [a, b], color="0.65", lw=.8, zorder=1)
+        ax.scatter(np.zeros(len(off)), off, color="#526579", s=24, zorder=2)
+        ax.scatter(np.ones(len(on)), on, color="#007C83", s=24, zorder=2)
+        ax.set(xticks=[0, 1], xticklabels=["DBS OFF", "DBS ON"],
+               xlim=(-.35, 1.35), ylabel="Baseline-relative alpha power (%)")
+        ax.axhline(0, color="0.7", lw=.7, ls=":")
+        ax.set_title("A   Paired participant means", loc="left", fontweight="bold")
+        effect.axhline(0, color="0.45", ls="--", lw=.8)
+        jitter = np.random.default_rng(42).uniform(-.13, .13, len(d))
+        effect.scatter(jitter, d, color="#007C83", s=24, alpha=.8)
+        mean = float(d.mean())
+        lo, hi = map(float, t_ci)
+        if np.isfinite([lo, hi]).all():
+            effect.errorbar(.65, mean, yerr=[[max(0, mean-lo)], [max(0, hi-mean)]],
+                            fmt="D", color="black", capsize=4, markersize=5, lw=1.4)
+        else:
+            effect.plot(.65, mean, "D", color="black")
+        effect.set(xticks=[0, .65], xticklabels=["Participants", "Mean\n95% CI"],
+                   xlim=(-.32, .98), ylabel="ON - OFF (percentage points)")
+        effect.set_title("B   Paired stimulation effect", loc="left", fontweight="bold")
+        fig.suptitle(f"Posterior alpha during attention (N = {len(d)})", fontsize=11)
+        return fig
+
+
 def main():
     """Create one QC PDF containing every test and manuscript guidance."""
     args = arguments()
@@ -513,6 +548,28 @@ def main():
             title="Distribution of paired differences",
         )
         save_page(pdf, fig)
+
+        publication = publication_figure(frame, t_ci)
+        figure_stem = output / "Q02_posterior_alpha_paired_effect"
+        publication.savefig(figure_stem.with_suffix(".png"), dpi=600,
+                            bbox_inches="tight", facecolor="white")
+        publication.savefig(figure_stem.with_suffix(".pdf"),
+                            bbox_inches="tight", facecolor="white")
+        save_page(pdf, publication)
+        for fig in text_pages("Publication figure | Caption", [
+            "Posterior alpha modulation during DBS. (A) Participant-level "
+            "baseline-relative alpha power during OFF and ON; lines connect "
+            "the same participant. (B) Individual ON minus OFF differences "
+            "and their equally weighted mean (diamond) with two-sided "
+            "t-based 95% confidence interval. Negative differences indicate "
+            "lower baseline-relative alpha during ON. Alpha was defined as "
+            "the OFF-derived individual peak +/-2 Hz, averaged across "
+            "available common good ROI8 sensors and 0.1-0.7 s after cue onset. "
+            "Each condition was normalized to its own -0.3 to -0.1 s baseline. "
+            "The effect is unadjusted for block order; all statistical tests "
+            "are reported separately."
+        ]):
+            save_page(pdf, fig)
 
         results = [
             f"N={len(frame)}; mean ON-OFF={differences.mean():.4f} pp; "
