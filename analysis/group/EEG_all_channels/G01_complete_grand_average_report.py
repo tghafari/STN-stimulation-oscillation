@@ -921,7 +921,7 @@ def main():
         "second report are loaded from individual_alpha_peaks.csv."
     )
     report.add_text("Final analysis logic", logic, "Overview")
-    report.add_text("ROI12 definition and membership", ", ".join(ROI12) + "\n\n" + "\n".join(f"sub-{s}: {\x27, \x27.join(ch for ch in ROI12 if ch in good[s]) or \x27none\x27}" for s in subs) + "\n\nERP: average channel-level grand averages, as for existing ERP ROIs. TFR: average available good sensors within participant, then participants equally.", "Overview")
+    report.add_text("ROI12 definition and membership", ", ".join(ROI12) + "\n\n" + "\n".join(f"sub-{s}: {{\x27, \x27.join(ch for ch in ROI12 if ch in good[s]) or \x27none\x27}}" for s in subs) + "\n\nERP: average channel-level grand averages, as for existing ERP ROIs. TFR: average available good sensors within participant, then participants equally.", "Overview")
     report.add_text("Scalp plotting geometry", "Fixed 2-D positions digitized from the supplied EasyCap schematic, not measured 3-D coordinates. Both TFR layouts and interpolated alpha topomaps use these positions. Missing channels leave empty positions; ERP layout is unchanged.", "Overview")
     # ERP ROI summaries retained; ERP baseline is independent of TFR contrasts.
     erp = {c: {} for c in CONDITIONS}
