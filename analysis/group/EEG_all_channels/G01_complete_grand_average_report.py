@@ -50,6 +50,7 @@ from easycap_report_layout import cap_positions, cap_tfr
 
 ROI3 = ("PO3", "POz", "PO4")
 ROI8 = ("PO3", "POz", "PO4", "O1", "Oz", "O2", "PO7", "PO8")
+ROI12 = ("O1", "O2", "Oz", "P3", "P4", "Pz", "P7", "P8", "PO3", "PO4", "PO7", "PO8")
 ERP_BASELINE = (-0.1, 0.0)
 ERP_LP = 30.0
 ERP_TMIN = -0.1
@@ -492,7 +493,7 @@ def build_peak_aligned_report(
             "Peak-aligned maps were averaged with equal participant "
             "weight. Whole-scalp sensor plots use each sensor's own "
             "eligible participant set (N can differ by sensor). "
-            "For ROI3 and ROI8, available good channels were first "
+            "For ROI3, ROI8 and ROI12, available good channels were first "
             "averaged within each participant and then participants "
             "were averaged equally. No missing channels were "
             "interpolated for group averaging. The individual peak "
@@ -660,11 +661,12 @@ def build_peak_aligned_report(
         )
         plt.close(figure)
 
-        # Posterior ROI3, and ROI8: average available sensors per participant,
+        # Posterior ROI3, ROI8 and ROI12: average available sensors per participant,
         # then average participant maps equally.
         for roi_channels, roi_name in (
             (ROI3, "ROI3"),
             (ROI8, "ROI8"),
+            (ROI12, "ROI12"),
         ):
             participant_maps = []
             participants = []
@@ -844,6 +846,8 @@ def build_peak_aligned_report(
             "(stim - no-stim) / (stim + no-stim) from unbaselined power"
         ),
         "participant_alpha_peaks_hz": peaks,
+        "roi12_channels": list(ROI12),
+        "roi12_channels_by_subject": {s: [ch for ch in ROI12 if ch in good_channels_by_subject[s]] for s in subjects},
         "channel_subject_membership": membership,
     }
     summary_path = derivative_dir / (
@@ -917,6 +921,7 @@ def main():
         "second report are loaded from individual_alpha_peaks.csv."
     )
     report.add_text("Final analysis logic", logic, "Overview")
+    report.add_text("ROI12 definition and membership", ", ".join(ROI12) + "\n\n" + "\n".join(f"sub-{s}: {\x27, \x27.join(ch for ch in ROI12 if ch in good[s]) or \x27none\x27}" for s in subs) + "\n\nERP: average channel-level grand averages, as for existing ERP ROIs. TFR: average available good sensors within participant, then participants equally.", "Overview")
     report.add_text("Scalp plotting geometry", "Fixed 2-D positions digitized from the supplied EasyCap schematic, not measured 3-D coordinates. Both TFR layouts and interpolated alpha topomaps use these positions. Missing channels leave empty positions; ERP layout is unchanged.", "Overview")
     # ERP ROI summaries retained; ERP baseline is independent of TFR contrasts.
     erp = {c: {} for c in CONDITIONS}
@@ -927,6 +932,7 @@ def main():
     for R, name, roi_label in (
         (ROI3, "PO3/POz/PO4", "ROI3"),
         (ROI8, "8 posterior channels", "ROI8"),
+        (ROI12, "ROI12 (12 posterior channels)", "ROI12"),
     ):
         av = [c for c in R if c in erp["stim"]]
         if not av:
@@ -1042,7 +1048,7 @@ def main():
             False,
         ),
     ]
-    # ROI3/ROI8 TFRs: average good sensors within each participant,
+    # ROI3/ROI8/ROI12 TFRs: average good sensors within each participant,
     # then average participant-level ROI values with equal participant weight.
     # Scalp plots retain their independent per-sensor group averages.
     def participant_roi(key, channels):
@@ -1098,6 +1104,7 @@ def main():
         for R, name, n in (
             (ROI3, "PO3/POz/PO4", 3),
             (ROI8, "8 posterior channels", 8),
+            (ROI12, "ROI12 (12 posterior channels)", 12),
         ):
             x, participants, membership = participant_roi(key, R)
             if x is not None:
@@ -1143,7 +1150,7 @@ def main():
         "WITH BASELINE CORRECTION: first baseline-correct ON and OFF "
         "separately, then subtract ON minus OFF (percentage points), "
         "then average participant-level contrasts for each sensor. "
-        "For posterior ROI3/ROI8 summaries, available good sensors "
+        "For posterior ROI3/ROI8/ROI12 summaries, available good sensors "
         "were averaged within each participant before participants "
         "were averaged equally. The normalized ratio "
         "(P_stim-P_no-stim)/(P_stim+P_no-stim) was the ONLY plotted "
@@ -1162,6 +1169,8 @@ def main():
             {
                 "subjects": subs,
                 "subjects_by_channel": by,
+                "roi12_channels": list(ROI12),
+                "roi12_channels_by_subject": {s: [ch for ch in ROI12 if ch in good[s]] for s in subs},
                 "contrast_order": "TFR scalp: participant/sensor baseline or contrast -> mean participants per sensor; TFR ROI: participant/sensor baseline or contrast -> mean available sensors per participant -> mean participants equally",
                 "difference_baseline": "stim percent change minus no-stim percent change, each relative to -0.3 to -0.1 s (percentage points)",
                 "ratio_baseline": "none",
