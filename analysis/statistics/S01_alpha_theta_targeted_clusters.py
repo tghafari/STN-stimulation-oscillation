@@ -4,7 +4,7 @@
 Exploratory alpha/theta frequency-time cluster permutation analysis.
 
 Test two visually selected, post-hoc windows:
-  alpha: individual OFF-derived peak -2.5 to +1 Hz, 0.1-0.7 s;
+  alpha: individual OFF-derived peak -2 to +2 Hz, 0.1-0.7 s;
   theta: absolute 4-5.5 Hz, 0.1-0.4 s.
 
 For each participant and sensor, compute trial-averaged linear multitaper
@@ -16,7 +16,7 @@ Within-participant sensor averages precede ROI-level tests.
 Two-sided, one-sample cluster-mass sign-flip permutations test whether
 the mean baseline-corrected ON-minus-OFF contrast differs from zero, correcting across the
 frequency x time search space of each window. BH-FDR is additionally
-applied across the family of all sensor/ROI x alpha/theta tests, using
+applied across individual sensor x alpha/theta tests only, using
 each test's smallest cluster-corrected p (1 if no cluster). The windows
 were selected after visual inspection: results are EXPLORATORY, not
 independent confirmatory evidence.
@@ -51,6 +51,10 @@ from pipeline_config import resolve_project_root, stage_path  # noqa: E402
 FREQS = np.arange(2.0, 32.0, 0.5)
 ROI8 = ("PO3", "POz", "PO4", "O1", "Oz", "O2", "PO7", "PO8")
 ROI3 = ("PO3", "POz", "PO4")
+FRONTAL = ("Fp1", "Fp2", "AF7", "AF3", "AFz", "AF4", "AF8",
+           "F7", "F5", "F3", "F1", "Fz", "F2", "F4", "F6", "F8",
+           "FT7", "FC5", "FC3", "FC1", "FCz", "FC2", "FC4", "FC6", "FT8")
+ROI_NAMES = ("ROI3", "ROI8", "FRONTAL_MEAN")
 WINDOWS = {
     "alpha": {"freq": (-2.0, 2.0), "time": (0.1, 0.7)},
     "theta": {"freq": (4.0, 5.5), "time": (0.1, 0.4)},
@@ -159,7 +163,7 @@ def subject_maps(epochs, good, peak, args):
     off = baseline_percent(off, times)
     available = {ch: index for index, ch in enumerate(good)}
     groups = {ch: [ch] for ch in good}
-    for name, requested in (("ROI3", ROI3), ("ROI8", ROI8)):
+    for name, requested in (("ROI3", ROI3), ("ROI8", ROI8), ("FRONTAL_MEAN", FRONTAL)):
         chosen = [ch for ch in requested if ch in available]
         if chosen:
             groups[name] = chosen
@@ -272,7 +276,7 @@ def text_page(title, paragraphs):
 
 
 def main():
-    """Build an exploratory cluster report for all sensors and two ROIs."""
+    """Build an exploratory cluster report for all sensors and three ROIs."""
     args = arguments()
     root = resolve_project_root(args.platform, args.project_root)
     group = root / "derivatives" / "reports" / "group"
@@ -339,11 +343,11 @@ def main():
         })
     if not results:
         raise RuntimeError("No eligible sensor or ROI tests")
-    # Correct only the individual-sensor family. ROI3/ROI8 alpha
+    # Correct only the individual-sensor family. ROI averages
     # results are exploratory and retain within-window cluster p-values.
     sensor_results = [
         result for result in results
-        if result["key"][0] not in ("ROI3", "ROI8")
+        if result["key"][0] not in ROI_NAMES
     ]
     sensor_p = [result["minimum_p"] for result in sensor_results]
     sensor_reject, sensor_q, _, _ = multipletests(
@@ -385,14 +389,16 @@ def main():
             "For each good EEG sensor, test alpha and theta separately. "
             "ROI3 (PO3, POz, PO4) and ROI8 "
             "(PO3, POz, PO4, O1, Oz, O2, PO7, PO8) are tested "
-            "for ALPHA ONLY. Each ROI is averaged within participant "
+             "for ALPHA ONLY. FRONTAL_MEAN is tested for alpha and theta. "
+            "Frontal candidates: " + ", ".join(FRONTAL) + ". "
+            "Each ROI is averaged within participant "
             "before the group statistical test.",
             "Each test uses two-sided participant sign-flip "
             "frequency-by-time cluster permutation. Black contours "
             "show clusters with within-test corrected p <= 0.05. "
             "Contours do not identify individually significant bins.",
             "BH-FDR is applied across the INDIVIDUAL SENSOR alpha "
-            "and theta test family only. ROI3 and ROI8 receive NO "
+             "and theta test family only. All ROI averages receive NO "
             "across-ROI FDR; their cluster p-values are exploratory.",
             "The frequency/time windows were selected after viewing "
             "the data. These tests are exploratory, not independent "
@@ -477,20 +483,21 @@ def main():
             )
 
         for name in sorted(by_name, key=lambda item: (
-            item in ("ROI3", "ROI8"), item
+            item in ROI_NAMES, item
         )):
             bands = by_name[name]
-            is_roi = name in ("ROI3", "ROI8")
+            is_roi = name in ROI_NAMES
+            alpha_only = name in ("ROI3", "ROI8")
             fig = plt.figure(figsize=(12.5, 9.5))
             fig.suptitle(
-                f"{name}: {'alpha ROI analysis' if is_roi else 'alpha and theta'}",
+                f"{name}: {'alpha ROI analysis' if alpha_only else 'alpha and theta'}",
                 fontsize=16, weight="bold",
             )
             grid = fig.add_gridspec(
                 2, 2, left=0.08, right=0.94,
                 top=0.89, bottom=0.30, hspace=0.45, wspace=0.40,
             )
-            if is_roi:
+            if alpha_only:
                 ax = fig.add_subplot(grid[:, :])
                 draw_result(ax, bands["alpha"], "alpha")
             else:
@@ -508,7 +515,7 @@ def main():
             descriptions = [
                 findings(bands.get("alpha"), "alpha")
             ]
-            if not is_roi:
+            if not alpha_only:
                 descriptions.append(
                     findings(bands.get("theta"), "theta")
                 )
@@ -531,7 +538,7 @@ def main():
             pdf.savefig(fig)
             plt.close(fig)
             if is_roi:
-                roi = bands["alpha"]
+                roi = bands.get("alpha", bands.get("theta"))
                 entries = [
                     f"sub-{sub}: {', '.join(roi['channels_by_subject'][sub])} "
                     f"({len(roi['channels_by_subject'][sub])} sensors)"
