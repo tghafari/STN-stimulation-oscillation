@@ -56,7 +56,7 @@ def arguments():
     p.add_argument("--task", default="SpAtt")
     p.add_argument("--run", default="01")
     p.add_argument("--n-jobs", type=int, default=4)
-    p.add_argument("--n-permutations", type=int, default=20000)
+    p.add_argument("--n-permutations", type=int, default=2000)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--min-channels", type=int, default=1)
     p.add_argument("--time-window", nargs=2, type=float, default=(0, 1.5))
