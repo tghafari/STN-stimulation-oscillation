@@ -113,6 +113,8 @@ The seven 0.1-0.7 s peak-aligned alpha scalp figures are inserted into **both** 
 
 The peak-aligned alpha topography section additionally includes a **0.1-0.7 s time-window average** (all TFR samples in the interval, not just the seven snapshots). It is shown in both grand-average PDFs and saved as `figures/peak_aligned/peak_aligned_alpha_topomap_mean_0p1_to_0p7s.png`. The JSON records the exact included time samples and channel values.
 
-## ROI12 outputs
+## ROI15 outputs
 
-G01 additionally includes ROI12 (O1, O2, Oz, P3, P4, Pz, P7, P8, PO3, PO4, PO7, PO8; no POz) in the standard ERP and all four standard and peak-aligned TFR ROI plots. TFR averages use available good sensors within each participant first, then equal participant weights; ERP follows the existing channel-grand-average approach. Membership is documented in reports and analysis JSON. Existing ROI calculations and the runner command are unchanged.
+G01 additionally includes ROI15 (O1, O2, Oz, P3, P4, Pz, P5, P6, P7, P8, PO3, PO4, PO7, PO8, POz) in the standard ERP and all four standard and peak-aligned TFR ROI plots. TFR averages use available good sensors within each participant first, then equal participant weights; ERP follows the existing channel-grand-average approach. Membership is documented in reports and analysis JSON. Existing ROI calculations and the runner command are unchanged.
+
+G01 starts a fresh report manifest for each run and builds each PDF once at completion, rather than rebuilding it after every figure. Figures are saved immediately and progress is printed. Existing reports with the same name are replaced on successful rebuild.
