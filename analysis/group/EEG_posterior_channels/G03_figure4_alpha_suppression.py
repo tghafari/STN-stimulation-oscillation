@@ -63,6 +63,8 @@ from pipeline_config import resolve_project_root, stage_path  # noqa: E402
 
 ROI3 = ("PO3", "POz", "PO4")
 ROI8 = ("PO3", "POz", "PO4", "O1", "Oz", "O2", "PO7", "PO8")
+ROI15 = ("O1", "O2", "Oz", "P3", "P4", "Pz", "P5", "P6", "P7", "P8", "PO3", "PO4", "PO7", "PO8", "POz")
+ROIS = {"3": ROI3, "8": ROI8, "15": ROI15}
 FREQS = np.arange(2.0, 32.0, 0.5)
 BASELINE = (-0.3, -0.1)
 PLOT_WINDOW = (-0.3, 1.3)
@@ -79,7 +81,7 @@ def arguments():
     parser.add_argument("--session", default="01")
     parser.add_argument("--task", default="SpAtt")
     parser.add_argument("--run", default="01")
-    parser.add_argument("--roi", choices=("3", "8"), default="8")
+    parser.add_argument("--roi", choices=("3", "8", "15"), default="8")
     parser.add_argument("--band", choices=("peak", "fixed"), default="peak")
     parser.add_argument("--peaks-csv", type=Path, default=None)
     parser.add_argument("--half-width", type=float, default=2.0)
@@ -158,7 +160,7 @@ def subject_curves(root, subject, args, peaks):
     Average sensors and selected frequency bins last.
     """
     epochs = load_epochs(root, subject, args)
-    roi = ROI3 if args.roi == "3" else ROI8
+    roi = ROIS[args.roi]
     channels = [
         ch for ch in roi
         if all(
@@ -416,6 +418,8 @@ def main():
         root / "derivatives" / "reports" / "group"
         / "EEG_posterior_channels_figure4_alpha"
     )
+    if args.roi == "15":
+        output = output / "ROI15"
     output.mkdir(parents=True, exist_ok=True)
     figure_dir = output / "figures"
     figure_dir.mkdir(exist_ok=True)
@@ -478,7 +482,7 @@ def main():
         f"Participants: {len(frame)}; " + ", ".join("sub-" + s for s in args.subjects),
         "Input: final cleaned cue-locked EEG epochs; left and right cue "
         "trials pooled separately within stimulation ON and OFF.",
-        f"ROI: {args.roi} posterior sensors; only sensors present and "
+        f"ROI: {args.roi} posterior sensors ({', '.join(ROIS[args.roi])}); only sensors present and "
         "marked good in both conditions retained within each participant. "
         "Missing sensors are not interpolated.",
         "Multitaper TFR: 2-31.5 Hz in 0.5-Hz steps, cycles = frequency/2, "
