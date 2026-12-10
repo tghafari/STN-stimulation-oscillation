@@ -51,15 +51,13 @@ from pipeline_config import resolve_project_root, stage_path  # noqa: E402
 FREQS = np.arange(2.0, 32.0, 0.5)
 ROI8 = ("PO3", "POz", "PO4", "O1", "Oz", "O2", "PO7", "PO8")
 ROI3 = ("PO3", "POz", "PO4")
-FRONTAL = ("Fp1", "Fp2", "AF7", "AF3", "AFz", "AF4", "AF8",
-           "F7", "F5", "F3", "F1", "Fz", "F2", "F4", "F6", "F8",
-           "FT7", "FC5", "FC3", "FC1", "FCz", "FC2", "FC4", "FC6", "FT8")
+FRONTAL = ("F7", "F5", "F3", "F1", "Fz", "F2", "F4", "F6", "F8",
+           "FC5", "FC3", "FC1", "FCz", "FC2", "FC4", "FC6")
 ROI_NAMES = ("ROI3", "ROI8", "FRONTAL_MEAN")
 WINDOWS = {
     "alpha": {"freq": (-2.0, 2.0), "time": (0.1, 0.7)},
     "theta": {"freq": (4.0, 5.5), "time": (0.1, 0.4)},
 }
-
 
 def arguments():
     """Parse dataset, permutation and report settings."""

@@ -38,7 +38,8 @@ import S01_alpha_theta_targeted_clusters as s01
 
 ROIS = {
     "Posterior ROI8": ("PO3", "POz", "PO4", "O1", "Oz", "O2", "PO7", "PO8"),
-    "Frontal ROI8": ("AF3", "AF4", "AFz", "F3", "F1", "Fz", "F4", "F2"),
+    "Frontal ROI16" : ("F7", "F5", "F3", "F1", "Fz", "F2", "F4", "F6", "F8",
+                    "FC5", "FC3", "FC1", "FCz", "FC2", "FC4", "FC6")
 }
 RELATIVE_FREQS = np.arange(-6.0, 18.01, 0.5)
 
