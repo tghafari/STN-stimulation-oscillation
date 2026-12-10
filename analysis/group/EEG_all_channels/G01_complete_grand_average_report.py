@@ -50,7 +50,7 @@ from easycap_report_layout import cap_positions, cap_tfr
 
 ROI3 = ("PO3", "POz", "PO4")
 ROI8 = ("PO3", "POz", "PO4", "O1", "Oz", "O2", "PO7", "PO8")
-ROI12 = ("O1", "O2", "Oz", "P3", "P4", "Pz", "P7", "P8", "PO3", "PO4", "PO7", "PO8")
+ROI12 = ("O1", "O2", "Oz", "P3", "P4", "Pz", "P5", "P6", "P7", "P8", "PO3", "PO4", "PO7", "PO8", "POz")
 ERP_BASELINE = (-0.1, 0.0)
 ERP_LP = 30.0
 ERP_TMIN = -0.1
