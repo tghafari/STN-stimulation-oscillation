@@ -19,6 +19,40 @@ FRONTAL = ("Fp1","Fp2","AF7","AF3","AFz","AF4","AF8",
            "F7","F5","F3","F1","Fz","F2","F4","F6","F8",
            "FT7","FC5","FC3","FC1","FCz","FC2","FC4","FC6","FT8")
 
+def spatial_test(X, adjacency, permutations, seed):
+    """Fixed missingness; one sign per participant across all sensors."""
+    from scipy.sparse.csgraph import connected_components
+    n = np.isfinite(X).sum(axis=0)
+    threshold = stats.t.ppf(.05, n-1)
+    # Zero here is only a masked sum implementation, never an observation.
+    Y = np.where(np.isfinite(X), X, 0.)
+    ss = (Y**2).sum(axis=0)
+    def statistic(sign):
+        sums = sign @ Y
+        mean = sums/n
+        variance = np.maximum((ss-sums**2/n)/(n-1), 0.)
+        se = np.sqrt(variance/n)
+        t = np.divide(mean, se, out=np.zeros_like(mean), where=se>0)
+        t[(se==0)&(mean<0)] = -np.inf
+        t[(se==0)&(mean>0)] = np.inf
+        return t
+    def groups(t):
+        ix = np.flatnonzero(t < threshold)
+        if not len(ix):
+            return []
+        count, labels = connected_components(adjacency[ix][:,ix], directed=False)
+        return [ix[labels==k] for k in range(count)]
+    observed = statistic(np.ones(len(X)))
+    clusters = groups(observed)
+    rng = np.random.default_rng(seed)
+    null = np.empty(permutations)
+    for k in range(permutations):
+        t = statistic(rng.choice((-1.,1.), size=len(X)))
+        null[k] = max((-t[ix].sum() for ix in groups(t)), default=0.)
+    pv = [(1+np.count_nonzero(null >= -observed[ix].sum()))/(permutations+1) for ix in clusters]
+    return observed, [(ix,) for ix in clusters], pv, null, threshold
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--subjects", nargs="+", required=True)
@@ -30,6 +64,7 @@ def main():
     p.add_argument("--n-jobs", type=int, default=1)
     p.add_argument("--permutations", type=int, default=20000)
     p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--min-subjects", type=int, default=None, help="Minimum paired participants per sensor (default: 75% of requested subjects, at least 3)")
     a = p.parse_args()
     subs = [s.removeprefix("sub-") for s in a.subjects]
     if len(set(subs)) != len(subs) or len(subs) < 3:
@@ -58,9 +93,18 @@ def main():
         print(f"Finished sub-{sub}", flush=True)
     frame = pd.DataFrame(rows)
     wide = frame.pivot(index="subject", columns="channel", values="difference").reindex(index=subs, columns=FRONTAL)
-    channels = [ch for ch in FRONTAL if wide[ch].notna().all()]
+    out = root / "derivatives/reports/group/EEG_frontal_channels"
+    out.mkdir(parents=True, exist_ok=True)
+    frame.to_csv(out/"frontal_alpha_subject_values.csv", index=False)
+    counts = wide.notna().sum()
+    minimum = a.min_subjects if a.min_subjects is not None else max(3, int(np.ceil(.75*len(subs))))
+    if not 3 <= minimum <= len(subs) or a.permutations < 1:
+        p.error("Invalid minimum subjects or permutations")
+    counts.rename("n_paired").to_csv(out/"frontal_channel_counts.csv")
+    print(counts.to_string(), flush=True)
+    channels = [ch for ch in FRONTAL if counts[ch] >= minimum]
     if len(channels) < 3:
-        raise ValueError("Fewer than three frontal channels good in every participant")
+        raise ValueError("Fewer than three frontal channels meet minimum paired N; see frontal_channel_counts.csv")
     X = wide[channels].to_numpy()
     # Construct adjacency on the full cap, then subset; do not bridge missing sensors.
     montage = mne.channels.make_standard_montage("standard_1020")
@@ -71,11 +115,7 @@ def main():
     adjacency, names = mne.channels.find_ch_adjacency(info, "eeg")
     idx = [names.index(ch) for ch in channels]
     adjacency = adjacency.tocsr()[idx][:,idx]
-    threshold = float(stats.t.ppf(.05, len(subs)-1))
-    t, clusters, pv, null = mne.stats.permutation_cluster_1samp_test(
-        X, threshold=threshold, tail=-1, adjacency=adjacency,
-        n_permutations=a.permutations, seed=a.seed, n_jobs=a.n_jobs,
-        out_type="indices", verbose=True)
+    t, clusters, pv, null, threshold = spatial_test(X, adjacency, a.permutations, a.seed)
     out = root / "derivatives/reports/group/EEG_frontal_channels"
     out.mkdir(parents=True, exist_ok=True)
     frame.to_csv(out/"frontal_alpha_subject_values.csv", index=False)
@@ -89,11 +129,12 @@ def main():
             significant[ix] = True
     summary = dict(subjects=subs, tested_channels=channels,
         omitted_channels=[ch for ch in FRONTAL if ch not in channels],
-        clusters=records, threshold=threshold, permutations=len(null),
+        clusters=records, threshold=dict(zip(channels,threshold.tolist())), permutations=len(null),
+        min_subjects=minimum, channel_counts=counts.to_dict(),
         peak_csv=str(peak_path), tail="negative", time_window=[.1,.7],
         relative_frequency_hz=0, exploratory=True)
     (out/"frontal_alpha_clusters.json").write_text(json.dumps(summary,indent=2))
-    pd.DataFrame(dict(channel=channels, mean_difference=X.mean(0), t=t,
+    pd.DataFrame(dict(channel=channels, mean_difference=np.nanmean(X,axis=0), n_paired=counts[channels].to_numpy(), t=t, threshold=threshold,
                       significant_cluster=significant)).to_csv(out/"frontal_alpha_sensor_statistics.csv",index=False)
     with PdfPages(out/"frontal_alpha_cluster_report.pdf") as pdf:
         lines = ["Exploratory frontal spatial cluster permutation",
@@ -103,9 +144,12 @@ def main():
                  "One-sided negative paired t clusters; threshold p=.05.",
                  "Participant sign flips; maximum cluster mass correction.",
                  "Frontal family chosen after viewing data: exploratory.",
-                 "Only channels good in every selected participant tested.",
+                 f"Minimum paired N per channel: {minimum}; missing values excluded, no imputation.",
+                 "Sensor-specific degrees of freedom; fixed missingness across sign flips.",
+                 "Assumes joint sign symmetry conditional on missingness.",
                  "Adjacency: standard 10-20 montage, full cap then subset.",
-                 f"N={len(subs)}; null draws={len(null)}; threshold={threshold:.3f}",
+                 f"N requested={len(subs)}; null draws={len(null)}",
+                 "Paired N: "+", ".join(f"{ch}={counts[ch]}" for ch in FRONTAL),
                  "Tested: "+", ".join(channels),
                  "Omitted: "+", ".join(summary["omitted_channels"]),
                  "Cluster significance does not establish individual sensor significance."]
@@ -119,7 +163,8 @@ def main():
         fig, ax = plt.subplots(figsize=(10,5),layout="constrained")
         x = np.arange(len(channels))
         ax.bar(x,t,color=np.where(significant,"#007C83","#9ca3af"))
-        ax.axhline(threshold,ls="--",color="black")
+        ax.plot(x,threshold,ls="--",color="black",label="Sensor-specific threshold")
+        ax.legend()
         ax.axhline(0,color="black",lw=.7)
         ax.set(xticks=x,xticklabels=channels,ylabel="Paired t statistic",title="Frontal sensors: teal = member of significant negative cluster")
         ax.tick_params(axis="x",rotation=60)
