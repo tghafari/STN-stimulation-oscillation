@@ -1,4 +1,52 @@
-"""Exploratory spatial cluster test of frontal alpha modulation, matching G01."""
+"""Exploratory frontal spatial cluster permutation test, matching G01.
+
+Analysis steps
+--------------
+1. Read requested subject IDs and project settings. Require at least three
+   unique participants. Load their existing individual alpha peaks from CSV
+   using G01; do not estimate or round peaks in this script.
+2. Load cleaned stimulation ON and OFF epochs using G01. Retain frontal
+   channels present and good in both conditions for each participant.
+3. Compute trial-averaged multitaper TFRs separately for each retained
+   sensor and condition using G01's frequency and time settings.
+4. Apply condition-specific percent baseline correction (-0.3 to -0.1 s)
+   and align frequencies to the participant's individual alpha peak.
+5. Extract the relative 0-Hz row (the peak itself, NOT peak +/-2 Hz).
+   Average all available time samples from 0.1 to 0.7 s inclusive.
+   Subtract OFF from ON within each participant and sensor, in percentage
+   points. Negative values indicate greater baseline-relative suppression
+   during stimulation, not necessarily lower absolute power.
+6. Assemble a participant-by-sensor matrix. Keep missing channels as NaN.
+   Require paired data from at least 75 percent of requested participants
+   (rounded up, minimum three), unless --min-subjects overrides this.
+7. Build spatial adjacency from the full standard 10-20 cap and subset
+   to eligible frontal sensors, without bridging excluded sensors.
+8. Compute sensor-specific one-sample t statistics on paired differences.
+   Form connected negative clusters using one-sided p < 0.05 thresholds
+   with sensor-specific degrees of freedom. Cluster mass is the sum of
+   negative t statistics in magnitude.
+9. Randomly flip one sign per participant across all sensors, preserving
+   missingness. Repeat 20,000 times by default (seed 42). Compare observed
+   cluster masses against the maximum negative cluster mass per draw,
+   using the plus-one permutation p-value correction.
+10. Save subject values, channel counts, sensor statistics, cluster JSON,
+    and a PDF report with methods, cluster results and a sensor t-statistic
+    bar plot. Significant clusters use p < 0.05.
+
+Interpretation
+--------------
+This is a one-sided spatial test of time-averaged peak-frequency power,
+not a time-frequency cluster test or a frontal ROI mean test. The frontal
+family was selected after inspecting the data, so results are exploratory.
+Cluster significance does not establish significance of individual sensors.
+The sign-flip test assumes joint sign symmetry conditional on missingness.
+
+Run from the repository root:
+    python analysis/group/EEG_frontal_channels/F01_frontal_alpha_cluster.py
+        --subjects 101 102 103 --platform mac
+
+Outputs: derivatives/reports/group/EEG_frontal_channels/
+"""
 import argparse
 import sys
 from pathlib import Path
@@ -64,7 +112,15 @@ def main():
     p.add_argument("--n-jobs", type=int, default=1)
     p.add_argument("--permutations", type=int, default=20000)
     p.add_argument("--seed", type=int, default=42)
-    p.add_argument("--min-subjects", type=int, default=None, help="Minimum paired participants per sensor (default: 75% of requested subjects, at least 3)")
+    p.add_argument(
+        "--min-subjects",
+        type=int,
+        default=None,
+        help=(
+            "Minimum paired participants per sensor "
+            "(default: 75 percent of requested subjects, at least 3)"
+        ),
+    )
     a = p.parse_args()
     subs = [s.removeprefix("sub-") for s in a.subjects]
     if len(set(subs)) != len(subs) or len(subs) < 3:
